@@ -1,0 +1,16 @@
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata:
+  name: letsencrypt-prod
+  namespace: cockpit
+spec:
+  acme:
+    # Replace with an address monitored by the deployment operator.
+    email: admin@example.com
+    server: https://acme-v02.api.letsencrypt.org/directory
+    privateKeySecretRef:
+      name: devops-tools-acme-account
+    solvers:
+      - http01:
+          ingress:
+            ingressClassName: nginx

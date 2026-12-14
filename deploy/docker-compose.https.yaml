@@ -1,0 +1,27 @@
+services:
+  # HTTPS edge proxy. Caddy obtains and renews ACME certificates automatically.
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    environment:
+      DOMAIN: ${DOMAIN:?Set DOMAIN in deploy/https.env}
+      ACME_EMAIL: ${ACME_EMAIL:?Set ACME_EMAIL in deploy/https.env}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      frontend:
+        condition: service_started
+
+  # The frontend is reachable only through Caddy in HTTPS mode.
+  frontend:
+    ports: !reset []
+
+volumes:
+  caddy_data:
+  caddy_config:

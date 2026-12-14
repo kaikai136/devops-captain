@@ -12,6 +12,7 @@ env/
 deploy/config/*.local.conf
 /deploy/app.conf
 /deploy/redis.conf
+/deploy/https.env
 /deploy/k8s/*.local.yaml
 
 # Node / Vue

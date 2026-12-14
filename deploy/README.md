@@ -1,6 +1,6 @@
 # 部署
 
-沿用 fileHub 的部署模式：前后端独立镜像、显式配置文件和独立数据目录。Django 静态资源在构建 frontend 镜像时收集并打包进 Nginx 镜像；Kubernetes 拆分 app/web Deployment。以下命令在仓库根目录执行，要求 Docker Compose v2；Windows 请在 WSL/Linux 容器环境运行。
+沿用 fileHub 的部署模式：前后端独立镜像、显式配置文件和独立数据目录。Django 静态资源在构建 frontend 镜像时收集并打包进 Nginx 镜像；Kubernetes 拆分 app/web Deployment。以下命令在仓库根目录执行，要求 Docker Compose v2；HTTPS 覆盖配置使用 Compose v2.24+ 的 `!reset` 合并标签。Windows 请在 WSL/Linux 容器环境运行。
 
 ## 目录
 
@@ -13,7 +13,13 @@ deploy/
 ├── frontend.Dockerfile       # Vue 和 Django 静态文件构建 + Nginx
 ├── nginx.conf                # Compose 的代理配置
 ├── docker-compose.yaml       # 使用已构建的镜像启动
+├── docker-compose.https.yaml # 可选：Caddy 自动 HTTPS 入口
+├── Caddyfile                 # ACME 域名与反向代理配置
+├── https.env.example         # HTTPS 域名和 ACME 联系邮箱样例
 └── k8s/                      # app/web、Redis、Service 和可选 Ingress
+    ├── install-cert-manager.sh
+    ├── 04-project-ingress.acme.yaml
+    └── 05-letsencrypt-issuer.yaml
 ```
 
 本机 `app.conf`、`redis.conf` 和 `data/` 已被 Git/Docker 构建上下文忽略。不要把真实凭据填写到样例中。
@@ -82,6 +88,36 @@ docker compose -f deploy/docker-compose.yaml down
 
 配置修改后用 `docker compose -f deploy/docker-compose.yaml restart backend transfer-worker` 重启。Nginx 代理 API、admin、媒体和 WebSocket，提供静态文件；允许大文件上传。生产环境在可信入口设置 HTTPS，并正确传递 Host、WebSocket Upgrade 和 `X-Forwarded-Proto`。
 
+### 自动 HTTPS 证书（Docker Compose）
+
+项目提供可选的 Caddy HTTPS 入口。启用后由 Caddy 通过 ACME 自动申请和续期证书，并把请求转发给项目现有 frontend/Nginx；证书和 ACME 账户数据保存在 Docker 命名卷 `caddy_data`、`caddy_config` 中。默认 HTTP 部署不受影响。
+
+启用前确认：
+
+1. 域名的 A/AAAA 记录指向 Docker 主机；如果配置了 AAAA，IPv6 也必须能访问该主机。
+2. 公网入站 TCP 80、TCP 443 可达，UDP 443 可选（HTTP/3）；主机上没有其他服务占用 80/443。
+3. 使用真实域名和可接收通知的邮箱。不要对 `localhost`、内网 IP 或尚未解析到本机的域名申请公网证书。
+
+复制并编辑证书配置：
+
+```bash
+cp deploy/https.env.example deploy/https.env
+# 编辑 deploy/https.env：DOMAIN 填真实域名，ACME_EMAIL 填联系邮箱
+```
+
+在 `deploy/app.conf` 中同时设置 `DJANGO_ALLOWED_HOSTS` 包含该域名、`DJANGO_CSRF_TRUSTED_ORIGINS=https://你的域名`、`DJANGO_TRUST_PROXY_SSL_HEADER=1`、`DJANGO_SESSION_COOKIE_SECURE=1` 和 `DJANGO_CSRF_COOKIE_SECURE=1`。只有在可信的 Caddy 入口覆盖并传递 `X-Forwarded-Proto` 时才启用代理 SSL 信任。
+
+使用 HTTPS 覆盖配置启动（该模式会取消 frontend 的宿主机 8088 端口映射，只通过 Caddy 暴露 80/443）：
+
+```bash
+docker compose --env-file deploy/https.env \
+  -f deploy/docker-compose.yaml -f deploy/docker-compose.https.yaml up -d
+docker compose --env-file deploy/https.env \
+  -f deploy/docker-compose.yaml -f deploy/docker-compose.https.yaml logs -f caddy
+```
+
+Caddy 会自动处理 HTTP 到 HTTPS 的跳转、证书签发和续期，无需单独运行 Certbot。不要删除 `caddy_data` 卷，否则会丢失 ACME 账户和已签发证书；域名或邮箱变更后重新执行 `up -d` 即可。若要回到原来的 HTTP 入口，使用基础 `docker-compose.yaml` 执行 `up -d --remove-orphans`，以清理 HTTPS 覆盖配置中的 Caddy 容器。
+
 ## 发布镜像
 
 与 fileHub 使用相同的发布脚本参数，镜像名为 `devops-tools-backend`、`devops-tools-frontend`，默认仓库 `registry.cn-beijing.aliyuncs.com/kaikai136`：
@@ -116,14 +152,32 @@ kubectl apply -f deploy/k8s/service.yaml
 kubectl apply -f deploy/k8s/redis.yaml
 kubectl apply -f deploy/k8s/deployment-app.yaml
 kubectl apply -f deploy/k8s/deployment-web.yaml
-kubectl -n middleware rollout status deployment/devops-tools-app
-kubectl -n middleware rollout status deployment/devops-tools-web
-kubectl -n middleware port-forward service/devops-tools-web 8088:80
+kubectl -n cockpit rollout status deployment/devops-tools-app
+kubectl -n cockpit rollout status deployment/devops-tools-web
+kubectl -n cockpit port-forward service/devops-tools-web 8088:80
 ```
 
-数据目录为节点上的 `/data/middleware/devops-tools/{data,static,redis}`。Service 默认 ClusterIP。需要外部 HTTPS 时，修改 `04-project-ingress.yaml` 的域名、IngressClass 和 TLS Secret，再单独 apply；模板不依赖特定的 cert-manager Issuer，证书 Secret 需预先提供。更新 Secret/ConfigMap 后重启 app/web Deployment。
+数据目录为节点上的 `/data/middleware/devops-tools/{data,static,redis}`。Service 默认 ClusterIP。项目的 Kubernetes 资源使用 `cockpit` namespace。外部 HTTPS 有两种方式：
 
-使用 HTTP NodePort 访问时，`DJANGO_SESSION_COOKIE_SECURE` 和 `DJANGO_CSRF_COOKIE_SECURE` 必须保持 `0`（模板默认值）；仅在使用 HTTPS 访问时改成 `1`。否则浏览器无法回传 Session Cookie，滑块挑战即使刚生成也会提示“滑块验证已过期”。修改已有部署的私有 Secret 配置后，重新 apply 并执行 `kubectl -n middleware rollout restart deployment/devops-tools-app`，待启动完成后清除站点 Cookie 并刷新页面重试。`DJANGO_CSRF_TRUSTED_ORIGINS` 也应填写实际来源（包含协议和非默认端口）。
+**自动签发与续期（推荐）**：集群需要已有 Nginx Ingress Controller，公网域名解析到 Ingress 入口，HTTP 80 可从公网访问。首次由有集群安装权限的管理员安装 cert-manager（默认使用当前稳定版 v1.21.3，可通过 `CERT_MANAGER_VERSION` 覆盖）：
+
+```bash
+sh deploy/k8s/install-cert-manager.sh
+```
+
+编辑 `05-letsencrypt-issuer.yaml` 的邮箱，以及 `04-project-ingress.acme.yaml` 的域名，然后依次应用：
+
+```bash
+kubectl apply -f deploy/k8s/05-letsencrypt-issuer.yaml
+kubectl apply -f deploy/k8s/04-project-ingress.acme.yaml
+kubectl -n cockpit get issuer,certificate,certificaterequest,order,challenge
+```
+
+cert-manager 会将签发结果写入 Ingress 引用的 `devops-tools-tls` Secret，并自动续期。排查时先检查 `Certificate`、`Order` 和 `Challenge` 状态；HTTP-01 验证要求公网能访问 80 端口，且 Issuer 的 `ingressClassName` 与集群实际 IngressClass 一致。
+
+**手动证书**：不安装 cert-manager 时，使用 `04-project-ingress.yaml`，把域名和 Secret 名改成实际值，并提前在 `cockpit` namespace 创建对应的 Kubernetes TLS Secret。自动签发和手动证书两种 Ingress 模板不要同时应用（它们使用相同的 Ingress 名称）。更新 Secret/ConfigMap 后重启 app/web Deployment。
+
+使用 HTTP NodePort 访问时，`DJANGO_SESSION_COOKIE_SECURE` 和 `DJANGO_CSRF_COOKIE_SECURE` 必须保持 `0`（模板默认值）；仅在使用 HTTPS 访问时改成 `1`。否则浏览器无法回传 Session Cookie，滑块挑战即使刚生成也会提示“滑块验证已过期”。修改已有部署的私有 Secret 配置后，重新 apply 并执行 `kubectl -n cockpit rollout restart deployment/devops-tools-app`，待启动完成后清除站点 Cookie 并刷新页面重试。`DJANGO_CSRF_TRUSTED_ORIGINS` 也应填写实际来源（包含协议和非默认端口）。
 
 ## 备份与升级
 
