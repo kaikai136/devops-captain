@@ -129,7 +129,9 @@ const selectedManagedHostCount = computed(() => visibleManagedHosts.value.filter
 const currentUserDisplayName = computed(() => currentUser.value?.displayName || currentUser.value?.first_name || currentUser.value?.username || '未命名用户');
 const currentUserAccount = computed(() => currentUser.value?.username || currentUser.value?.email || '当前账户');
 const currentUserAvatar = computed(() => currentUser.value?.avatarUrl || '');
-const sidebarLogoUrl = computed(() => siteIdentity.value.logoImageUrl || siteIdentity.value.iconUrl);
+const sidebarLogoUrl = computed(() => sidebarCollapsed.value
+  ? siteIdentity.value.iconUrl || siteIdentity.value.logoImageUrl
+  : siteIdentity.value.logoImageUrl || siteIdentity.value.iconUrl);
 const footerText = computed(() => renderSystemTemplate(layoutFooter.value.textTemplate));
 const footerLinkText = computed(() => renderSystemTemplate(layoutFooter.value.linkText));
 const footerStyle = computed(() => ({ fontSize: `${layoutFooter.value.fontSize}px`, color: layoutFooter.value.color }));
@@ -279,7 +281,7 @@ function handleFloatAction(command: 'theme' | 'refresh' | 'top') {
       <div class="sidebar-brand">
         <img :src="sidebarLogoUrl" :alt="siteIdentity.appName" />
         <button
-          class="sidebar-brand-toggle"
+          class="sidebar-brand-toggle icon-only"
           type="button"
           :title="sidebarCollapsed ? '展开侧边栏' : '折叠侧边栏'"
           :aria-label="sidebarCollapsed ? '展开侧边栏' : '折叠侧边栏'"
