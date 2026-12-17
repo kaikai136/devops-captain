@@ -27,12 +27,14 @@ Vite 构建新增 `host-desktop.html` 入口，Django 新增同名 HTML 路由�
 
 部署时在 `frontend/` 执行 `npm ci`、`npm run build`，部署完整 `dist/` 并重启后端 Django / Daphne。配置 `DJANGO_FRONTEND_DIST_DIR` 指向部署后的构建目录（默认 `backend/frontend_dist`）；反向代理需允许桌面和终端 HTML，API / WebSocket 使用同源地址。
 
-新增四个 POST 接口，均执行终端权限检查：
+桌面 POST 接口均执行终端权限检查：
 
 - `/api/web-terminal/hosts/<id>/processes/`
 - `/api/web-terminal/hosts/<id>/processes/terminate/`
 - `/api/web-terminal/hosts/<id>/services/`
 - `/api/web-terminal/hosts/<id>/services/action/`
+- `/api/web-terminal/hosts/<id>/desktop/files/`
+- `/api/web-terminal/hosts/<id>/desktop/system/`
 
 进程列表只读取程序名，不展示可能含凭据的命令参数。结束进程拒绝 PID 0 / 1，发送信号前比对启动时间，降低 PID 复用误操作风险。服务名称和动作使用白名单校验与 shell 引用。操作记录成功 / 失败审计，不记录原始无效输入或远程命令输出。
 
@@ -40,12 +42,43 @@ Vite 构建新增 `host-desktop.html` 入口，Django 新增同名 HTML 路由�
 
 ## 参考范围
 
-交互参考 [GMSSH](https://github.com/GMSSH/GMSSH) 的服务器桌面模式。其 README 说明桌面客户端为闭源，公开仓库提供 SDK、应用索引和示例。本实现为项目内独立编写，复用 DevOps Captain 已有能力；未复制 GMSSH 客户端代码、品牌或图像。GMSSH 应用商店、AI、微应用安装等未在此功能中实现。
+交互参考 [GMSSH](https://github.com/GMSSH/GMSSH) 的服务器桌面模式。其 README 说明桌面客户端为闭源，公开仓库提供 SDK、应用索引和示例。本实现复用 DevOps Captain 已有能力，业务代码独立编写，保留本项目名称与图标。应用市场接入本项目已有目录与安装任务，不接入 GMSSH 商店账号与商业授权；AI 按用户要求暂缓。
+
+### 2026-12-17 主机管理扩展
+
+应用菜单新增文件工具、回收站、系统管理、磁盘管理、应用市场、账户安全、登录日志与操作审计。可在桌面设置中固定到桌面和 Dock。文件列表的删除进入远端回收站，支持还原与永久删除；搜索结果可直接打开文件或目录。系统管理覆盖 DNS、时区、NTP、启动项、日志、缓存释放与 NVIDIA GPU 信息；磁盘管理提供挂载、Swap、tmpfs 和受限 ext4 操作。
+
+应用市场锁定当前主机，账户与审计窗口继续执行各自页面权限。所有新的远程变更记录成功/失败审计；不记录下载地址、文件内容或原始命令输出。远端扩展要求 Python 3 和对应系统工具，不自动提权；无需数据库迁移。
+
+详细功能、限制及本轮测试结果见 [桌面功能移植清单](desktop-replication-progress.md)。部署页面的真实交互验收仍受浏览器连接不可用影响，不能将自动化回归视为真实主机验收。
+
+### 2026-12-17 镜像样式对齐
+
+参考用户指定的不可变镜像：
+
+`docker-rep.gmssh.com/gmssh/gs-main-x86@sha256:c6c9f76506526c2b7a3d9140de08e26de606c2be30ff47bbf7d8e5353bd84afb`
+
+通过 Registry API 读取 manifest 和构建配置，提取 `/app/new_www/` 静态资源；未启动容器。镜像是 Linux / amd64，构建时间 `2026-11-25T06:59:07Z`，包含 `/app/www/`、`/app/new_www/` 两套前端，服务入口是 `/app/bin/gs_main http`。新版资源是 Vue、Naive UI 和 Tailwind 的生产构建产物，并非原始源码。
+
+新版前端层 SHA-256 已校验为 `4a8dec1e1cc3cfe2d7e91da1880f451e938f0966541068b842ba1442243e96ef`。主要参考 `assets/home-Bb9fRi-x.css`、`assets/home-BQUx1MzM.js` 和默认壁纸。
+
+| 部位 | 镜像样式依据与本项目改动 |
+| --- | --- |
+| 桌面 | 移除顶部通栏和中央欢迎文案，铺满蓝紫壁纸，右下角保留主机信息 |
+| 快捷图标 | 80×83px 单元、44px 图标、12px 白色文字与阴影；紧凑模式继续可用 |
+| Dock | 底部居中，启动区 / 应用区 / 状态区三组，48px 高、8px 圆角、20px 背景模糊，距底部 10px |
+| 运行窗口 | Dock 图标下方显示运行标记，多终端保留独立入口；窄屏应用区可横向滚动 |
+| 窗口 | 40px 标题栏、33px 控制按钮、8px 圆角；保留分屏、拖动、缩放和原有权限逻辑 |
+| 菜单 | 三列应用网格，暗色半透明面板与磨砂右键菜单 |
+
+默认壁纸从该镜像的 `/app/new_www/wallpaper/default/img0.jpg` 原样提取到 `frontend/src/assets/desktop/gmssh-aurora.jpg`，68,368 字节，SHA-256：`6d54b0b6a56f04ed01c2d3a16cf4fdb854f7934562c3285b24f70dda7da40a6e`。该图片来自 GMSSH 镜像，不属于本项目原创素材；未引入其可执行脚本或品牌标识。原有 `aurora` 偏好值对应这张壁纸，其他壁纸选择继续有效。
+
+本轮桌面及主机入口回归共 69 项通过，前端生产构建通过。浏览器连接与原生页面读取仍不可用，未完成截图对比，不能视为像素级一致性验收。
 
 ## 验证
 
 前端回归覆盖窗口生命周期、边界、分屏、缩放、显示桌面恢复、偏好校验、异步取消与旧响应隔离、入口校验和弹窗阻止。主机列表结构测试验证按钮权限和事件绑定；后端测试验证 HTML / HTTP 路由、权限、防注入和操作审计。
 
-本次验证：前端全量 570 项测试通过，随后新增的 4 项主机操作确认行为测试通过，取消请求的计时器清理回归通过；后端桌面、权限、监控、HTTP 路由与 HTML 入口等 61 项测试通过；最终生产构建通过。已有 WebSocket 路由契约测试漏列 `ws/database-transfers/`，与桌面修改无关，保留原路由及断言并单独记录该失败。项目级类型检查仍有既有错误，桌面相关文件未报错。
+2026-12-16 功能验证：前端全量 570 项测试通过，随后新增的 4 项主机操作确认行为测试通过，取消请求的计时器清理回归通过；后端桌面、权限、监控、HTTP 路由与 HTML 入口等 61 项测试通过；生产构建通过。已有 WebSocket 路由契约测试漏列 `ws/database-transfers/`，与桌面修改无关，保留原路由及断言并单独记录该失败。项目级类型检查仍有既有错误，桌面相关文件未报错。
 
 参考地址 `https://172.16.0.99:8090/newweb/` 已能读取公开入口，用户也已在浏览器打开；浏览器连接报 `The browser access host is unavailable`，原生截图 / 页面读取超时，因此尚未完成部署页面的交互验收。真实 SSH / SFTP / RDP、Docker、systemd 和进程操作仍需在可访问的测试主机验证；自动化测试使用模拟 SSH，不会操作真实主机服务或进程。

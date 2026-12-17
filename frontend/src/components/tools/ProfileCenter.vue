@@ -2,7 +2,7 @@
 import { computed, onMounted, ref } from 'vue';
 
 import { apiGet, apiPost, apiPut } from '../../api';
-import { useAppContext } from '@app/context';
+import { useToolContext } from '@app/context';
 import { passwordsMismatch, usePasswordStrength } from '@shared/composables/usePasswordStrength';
 import type { ProfilePayload, TwoFactorSetupPayload } from '../../types';
 import { formatDateTime } from '../../utils/datetime';
@@ -10,7 +10,7 @@ import { errorMessage } from '@shared/utils/errors';
 import AppIcon from '@shared/components/AppIcon.vue';
 import UserAvatar from '@shared/components/UserAvatar.vue';
 
-const { activeTool, currentUser, updateCurrentUser, showToast, logout, copyText, canUsePageAction, canUseAnyPageAction } = useAppContext();
+const { activeTool, currentUser, updateCurrentUser, showToast, logout, copyText, canUsePageAction, canUseAnyPageAction } = useToolContext();
 
 const isLoading = ref(false);
 const isSavingProfile = ref(false);

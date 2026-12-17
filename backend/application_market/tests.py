@@ -99,6 +99,15 @@ class ApplicationMarketApiTests(TestCase):
         self.assertIn(f"host:{self.linux.id}", target_ids)
         self.assertIn(f"host:{self.windows.id}", target_ids)
 
+    def test_desktop_task_list_filters_the_exact_target_before_pagination(self):
+        target = f'host:{self.linux.id}'
+        for key in [target, target + '0', 'local']:
+            ApplicationTask.objects.create(app_id='nginx', app_name='Nginx', action='install', target_key=key, target_type='managed_host', created_by=self.user)
+        response = self.client.get('/api/application-market/tasks/', {'target': target, 'pageSize': 1})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()['total'], 1)
+        self.assertEqual(response.json()['results'][0]['targetKey'], target)
+
     def test_windows_target_cannot_preview_docker_install(self):
         response = self.client.post(
             "/api/application-market/preview/",

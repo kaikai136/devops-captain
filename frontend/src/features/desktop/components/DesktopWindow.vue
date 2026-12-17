@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref } from 'vue';
 import AppIcon from '@shared/components/AppIcon.vue';
+import { desktopApplications } from '../utils/apps';
 import { desktopWindowRect, fitDesktopRect, resizeDesktopRect, type ResizeEdge, type DesktopBounds, type DesktopWindow } from '../composables/useDesktopWindows';
 
 const props = defineProps<{ window: DesktopWindow; bounds: DesktopBounds; active: boolean; layer: number }>();
 const emit = defineEmits<{ focus: []; close: []; minimize: []; maximize: []; snap: [side: 'left' | 'right' | null]; menu: [event: MouseEvent]; rect: [rect: ReturnType<typeof fitDesktopRect>] }>();
 const edges: ResizeEdge[] = ['n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw'];
 const moving = ref(false);
+const appIcon = computed(() => desktopApplications.find(app => app.id === props.window.app)?.icon || 'monitor');
 const style = computed(() => {
   const rect = desktopWindowRect(props.window, props.bounds);
   return { left: `${rect.x}px`, top: `${rect.y}px`, width: `${rect.width}px`, height: `${rect.height}px`, zIndex: props.layer + 1 };
@@ -49,14 +51,12 @@ onBeforeUnmount(() => cleanup?.());
 </script>
 
 <template>
-  <section v-show="!window.minimized" class="desktop-window" :class="{ 'is-active': active, 'is-moving': moving, 'is-maximized': window.maximized }" :style="style" :aria-label="window.title" @pointerdown.capture="emit('focus')" @focusin="emit('focus')">
+  <section v-show="!window.minimized" class="desktop-window" :data-app="window.app" :class="{ 'is-active': active, 'is-moving': moving, 'is-maximized': window.maximized }" :style="style" :aria-label="window.title" @pointerdown.capture="emit('focus')" @focusin="emit('focus')">
     <header class="desktop-window-title" @pointerdown="start($event)" @dblclick.self="emit('maximize')" @contextmenu.prevent.stop="emit('menu', $event)">
-      <span @dblclick="emit('maximize')">{{ window.title }}</span>
+      <span class="desktop-window-caption" @dblclick="emit('maximize')"><AppIcon :name="appIcon" :size="17" />{{ window.title }}</span>
       <div class="desktop-window-controls">
-        <button type="button" title="靠左分屏" aria-label="靠左分屏" @click="emit('snap', 'left')"><AppIcon name="panelLeft" :size="14" /></button>
-        <button type="button" title="靠右分屏" aria-label="靠右分屏" @click="emit('snap', 'right')"><AppIcon name="panelLeft" :size="14" style="transform: rotate(180deg)" /></button>
         <button type="button" title="最小化" aria-label="最小化" @click="emit('minimize')">−</button>
-        <button type="button" :title="window.maximized ? '还原' : '最大化'" :aria-label="window.maximized ? '还原' : '最大化'" @click="emit('maximize')"><AppIcon :name="window.maximized ? 'minimize' : 'maximize'" :size="14" /></button>
+        <button type="button" :title="window.maximized ? '还原' : '最大化'" :aria-label="window.maximized ? '还原' : '最大化'" @click="emit('maximize')"><span class="desktop-caption-square" :class="{ restored: window.maximized }" /></button>
         <button type="button" class="desktop-window-close" title="关闭窗口" aria-label="关闭窗口" @click="emit('close')"><AppIcon name="x" :size="16" /></button>
       </div>
     </header>

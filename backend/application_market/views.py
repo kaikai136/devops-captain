@@ -107,6 +107,9 @@ def tasks_view(request):
         if auth_error:
             return auth_error
         queryset = ApplicationTask.objects.select_related("created_by", "target_host").all()
+        target_key = str(request.query_params.get('target', '')).strip()
+        if target_key:
+            queryset = queryset.filter(target_key=target_key)
         keyword = str(request.query_params.get("keyword", "")).strip()
         status_filter = str(request.query_params.get("status", "")).strip()
         if keyword:

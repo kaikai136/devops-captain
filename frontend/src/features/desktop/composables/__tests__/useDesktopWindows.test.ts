@@ -3,6 +3,22 @@ import { desktopWindowRect, fitDesktopRect, resizeDesktopRect, useDesktopWindows
 
 const bounds = { width: 1200, height: 700 };
 describe('desktop window lifecycle', () => {
+  it('tiles visible windows without overlap and leaves minimized windows alone', () => {
+    const desktop = useDesktopWindows();
+    for (let i = 0; i < 5; i++) desktop.open('terminal', 'Terminal', bounds);
+    const hidden = desktop.windows.value[0]; hidden.minimized = true;
+    const before = { ...hidden };
+    desktop.tile(bounds);
+    expect(hidden).toEqual(before);
+    const visible = desktop.windows.value.filter(item => !item.minimized);
+    for (const a of visible) {
+      expect(a.x + a.width).toBeLessThanOrEqual(bounds.width);
+      expect(a.y + a.height).toBeLessThanOrEqual(bounds.height);
+      for (const b of visible.filter(item => item.id !== a.id)) {
+        expect(a.x >= b.x + b.width || b.x >= a.x + a.width || a.y >= b.y + b.height || b.y >= a.y + a.height).toBe(true);
+      }
+    }
+  });
   it('restores only windows hidden by show desktop', () => {
     const desktop = useDesktopWindows();
     const one = desktop.open('terminal', 'Terminal', bounds);

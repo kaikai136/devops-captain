@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 
-import { useAppContext } from '@app/context';
+import { useToolContext } from '@app/context';
 import AppIcon from '@shared/components/AppIcon.vue';
 import { errorMessage } from '@shared/utils/errors';
 import {
@@ -55,7 +55,8 @@ const statusSegments = [
   { key: 'adapted', label: '可直接安装' },
 ];
 
-const { activeTool, canUsePageAction, showToast, requestConfirm } = useAppContext();
+const { activeTool, canUsePageAction, showToast, requestConfirm } = useToolContext();
+const props = defineProps<{ targetKey?: string }>();
 
 const apps = ref<ApplicationMarketApp[]>([]);
 const categories = ref<string[]>([]);
@@ -63,7 +64,7 @@ const targets = ref<ApplicationMarketTarget[]>([]);
 const sourceList = ref<ApplicationMarketSource[]>([]);
 const tasks = ref<ApplicationMarketTask[]>([]);
 const totalTasks = ref(0);
-const selectedTargetId = ref('local');
+const selectedTargetId = ref(props.targetKey || 'local');
 const searchKeyword = ref('');
 const categoryFilter = ref('all');
 const sourceFilter = ref('');
@@ -84,6 +85,7 @@ const taskKeyword = ref('');
 let pollTimer: number | null = null;
 let hadRunningTask = false;
 let pollInFlight = false;
+let disposed = false;
 
 const canView = computed(() => canUsePageAction('applicationMarket', 'view'));
 const canRefresh = computed(() => canUsePageAction('applicationMarket', 'refresh'));
@@ -149,10 +151,11 @@ const selectedAppActions = computed(() => selectedApp.value?.capabilities ?? [])
 
 onMounted(async () => {
   await refreshAll();
-  startPolling();
+  if (!disposed) startPolling();
 });
 
 onUnmounted(() => {
+  disposed = true;
   stopPolling();
 });
 
@@ -186,8 +189,8 @@ async function refreshAll() {
 async function loadTargets() {
   try {
     const payload = await listApplicationMarketTargets();
-    targets.value = payload.targets;
-    if (!targets.value.some((target) => target.id === selectedTargetId.value)) selectedTargetId.value = targets.value[0]?.id ?? 'local';
+    targets.value = props.targetKey ? payload.targets.filter(target => target.id === props.targetKey) : payload.targets;
+    if (!props.targetKey && !targets.value.some((target) => target.id === selectedTargetId.value)) selectedTargetId.value = targets.value[0]?.id ?? 'local';
   } catch (error) {
     showToast('目标主机加载失败', errorMessage(error), 'error');
   }
@@ -224,6 +227,7 @@ async function loadTasks() {
       pageSize: taskPageSize.value,
       status: taskStatusFilter.value,
       keyword: taskKeyword.value.trim(),
+      target: props.targetKey,
     });
     tasks.value = payload.results;
     totalTasks.value = payload.total;
@@ -274,7 +278,7 @@ async function openAndStart(app: ApplicationMarketApp, action: ApplicationMarket
 }
 
 async function startAction(action: ApplicationMarketAction) {
-  if (!selectedApp.value || isPreviewing.value) return;
+  if (!selectedApp.value || !canRunAction(action) || disposed) return;
   isPreviewing.value = true;
   previewPlan.value = null;
   try {
@@ -351,7 +355,7 @@ function stopPolling() {
 }
 
 function canRunAction(action: ApplicationMarketAction) {
-  if (selectedTargetUnsupported.value || isPreviewing.value) return false;
+  if (selectedTargetUnsupported.value || isPreviewing.value || (props.targetKey && !targetSelector.value)) return false;
   if (action === 'install') return canInstall.value;
   if (action === 'update') return canUpdate.value;
   if (action === 'uninstall') return canUninstall.value;
@@ -391,7 +395,7 @@ function formatDate(value: string | null) {
       </div>
       <label class="market-select-field targetSelector">
         <span>目标主机</span>
-        <el-select v-model="selectedTargetId">
+        <el-select v-model="selectedTargetId" :disabled="Boolean(props.targetKey)">
           <el-option v-for="target in targets" :key="target.id" :value="target.id" :label="`${target.name} · ${target.ip}`" />
         </el-select>
       </label>

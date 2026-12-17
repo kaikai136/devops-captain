@@ -66,17 +66,19 @@ def get_desktop_services(host):
     return parse_services(run_one_shot_ssh_command(host, SERVICE_COMMAND))
 
 
-def process_terminate_command(pid, started_at):
+def process_terminate_command(pid, started_at, signal='TERM'):
     if isinstance(pid, bool) or not isinstance(pid, int) or not 2 <= pid <= 2**31 - 1:
         raise ValueError("进程 ID 无效，不能终止系统初始化进程")
     if not isinstance(started_at, str) or not START_TIME.fullmatch(started_at):
         raise ValueError("缺少有效的进程启动时间，请刷新进程列表")
+    if signal not in ('TERM', 'KILL'):
+        raise ValueError('仅支持 TERM 或 KILL 信号')
     # Compare the displayed process identity immediately before sending SIGTERM.
     return (
         f"current=$(LC_ALL=C ps -p {pid} -o lstart=) || exit 1; "
         f"[ \"$(printf '%s' \"$current\" | xargs)\" = {shlex.quote(started_at)} ] || "
         "{ printf 'Process has changed; refresh the list' >&2; exit 1; }; "
-        f"kill -s TERM {pid}"
+        f"kill -s {signal} {pid}"
     )
 
 

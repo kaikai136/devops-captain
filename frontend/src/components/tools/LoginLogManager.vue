@@ -2,7 +2,7 @@
 import { computed, onMounted, ref, watch } from 'vue';
 
 import { apiGet } from '../../api';
-import { useAppContext } from '@app/context';
+import { useToolContext } from '@app/context';
 import { useLogDeletion } from '@shared/composables/useLogDeletion';
 import { errorMessage } from '@shared/utils/errors';
 import AppIcon from '@shared/components/AppIcon.vue';
@@ -45,7 +45,7 @@ const columnOptions: readonly ColumnOption[] = [
   { key: 'message', label: '提示信息' },
 ];
 
-const { activeTool, canUsePageAction, canUseAnyPageAction } = useAppContext();
+const { activeTool, canUsePageAction, canUseAnyPageAction } = useToolContext();
 
 const logTable = ref<{ clearSelection: () => void }>();
 const logs = ref<LoginLog[]>([]);

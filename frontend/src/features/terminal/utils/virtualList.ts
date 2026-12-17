@@ -9,6 +9,14 @@ export interface VirtualWindow {
   totalHeight: number;
 }
 
+export function calculateVirtualGridWindow(itemCount: number, scrollTop: number, viewportHeight: number, viewportWidth: number): VirtualWindow & { columns: number } {
+  const columns = Math.max(1, Math.floor(viewportWidth / 106));
+  const rows = Math.ceil(Math.max(0, itemCount) / columns);
+  const clampedScroll = Math.min(scrollTop, Math.max(0, rows * 120 - Math.max(120, viewportHeight)));
+  const window = calculateVirtualWindow(rows, clampedScroll, viewportHeight, 120, 2);
+  return { ...window, columns, start: window.start * columns, end: Math.min(itemCount, window.end * columns) };
+}
+
 export function calculateVirtualWindow(
   itemCount: number,
   scrollTop: number,

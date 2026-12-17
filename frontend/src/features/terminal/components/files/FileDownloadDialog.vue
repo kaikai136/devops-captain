@@ -13,6 +13,9 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{
   cancel: [record: SftpTransferRecord];
+  pause: [record: SftpTransferRecord];
+  resume: [record: SftpTransferRecord];
+  retry: [record: SftpTransferRecord];
   cancelAll: [];
   clear: [];
   resize: [height: number];
@@ -27,6 +30,7 @@ function countText(record: SftpTransferRecord) {
 }
 function statusText(record: SftpTransferRecord) {
   if (record.status === 'queued') return '等待中';
+  if (record.status === 'paused') return record.kind === 'upload' ? '暂停队列（当前文件完成后生效）' : '已暂停读取';
   if (record.status === 'running') {
     if (!record.currentFile) return '传输中';
     const bytes = record.currentTotalBytes > 0
@@ -78,6 +82,9 @@ onBeforeUnmount(stopResize);
           <div class="terminal-transfer-progress" aria-hidden="true"><i :style="{ width: `${Math.max(0, Math.min(100, record.progress))}%` }"></i></div>
           <p>{{ statusText(record) }}</p>
         </div>
+        <el-button v-if="record.status === 'running'" size="small" :title="record.kind === 'upload' ? '当前文件完成后暂停后续文件' : '暂停读取下载流'" @click="emit('pause', record)">暂停</el-button>
+        <el-button v-if="record.status === 'paused'" size="small" @click="emit('resume', record)">继续</el-button>
+        <el-button v-if="record.retryable" size="small" @click="emit('retry', record)">重新传输</el-button>
         <el-button circle title="取消" aria-label="取消" :disabled="!isTransferActive(record)" @click="emit('cancel', record)"><AppIcon name="x" :size="13" /></el-button>
       </article>
     </div>

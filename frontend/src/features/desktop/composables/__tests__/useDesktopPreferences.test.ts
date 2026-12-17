@@ -1,9 +1,28 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { effectScope, nextTick } from 'vue';
-import { defaultDesktopPreferences, parseDesktopPreferences, useDesktopPreferences } from '../useDesktopPreferences';
+import { defaultDesktopPreferences, desktopPreferencesKey, parseDesktopPreferences, useDesktopPreferences } from '../useDesktopPreferences';
 import { desktopAppsForHost } from '../../utils/apps';
 afterEach(() => vi.unstubAllGlobals());
 describe('desktop preferences and applications', () => {
+  it('applies the new dark appearance once and preserves subsequent theme choices', async () => {
+    const storage = new Map([[desktopPreferencesKey, JSON.stringify({ theme: 'light', wallpaper: 'ocean', pinnedApps: ['files'] })]]);
+    vi.stubGlobal('localStorage', { getItem: (key: string) => storage.get(key) ?? null, setItem: (key: string, value: string) => storage.set(key, value) });
+    const scope = effectScope();
+    const desktop = scope.run(useDesktopPreferences)!;
+    expect(desktop.preferences.value).toMatchObject({ theme: 'dark', wallpaper: 'ocean', pinnedApps: ['files'] });
+    desktop.preferences.value.theme = 'light';
+    await nextTick();
+    scope.stop();
+    const reopenedScope = effectScope();
+    expect(reopenedScope.run(useDesktopPreferences)!.preferences.value.theme).toBe('light');
+    reopenedScope.stop();
+  });
+  it('accepts image data only and rejects unsafe or oversized wallpaper values', () => {
+    expect(parseDesktopPreferences(JSON.stringify({ customWallpaper: 'data:image/png;base64,YQ==', clickMode: 'double', immersiveDock: true })).customWallpaper).toBe('data:image/png;base64,YQ==');
+    for (const value of ['javascript:alert(1)', 'https://external.test/image', 'data:image/svg+xml;base64,YQ==', 'data:image/png;base64,' + 'a'.repeat(1400000)]) {
+      expect(parseDesktopPreferences(JSON.stringify({ customWallpaper: value })).customWallpaper).toBe('');
+    }
+  });
   it('validates persisted values and drops unknown apps', () => {
     expect(parseDesktopPreferences('bad JSON')).toEqual(defaultDesktopPreferences());
     const result = parseDesktopPreferences(JSON.stringify({ wallpaper: 'javascript:alert(1)', theme: 'dark', monitorInterval: 1, pinnedApps: ['terminal', 'terminal', 'unknown'], showSeconds: 'true' }));

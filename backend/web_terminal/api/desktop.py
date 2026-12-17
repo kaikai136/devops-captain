@@ -11,6 +11,8 @@ from ..services.audit import create_command_audit
 from ..services.commands import run_one_shot_ssh_command
 from ..services.desktop import get_desktop_processes, get_desktop_services, process_terminate_command, service_action_command
 from ..services.errors import TerminalConnectionError
+from ..services.desktop_files import run_desktop_file_operation, ACTIONS as FILE_ACTIONS
+from ..services.desktop_system import run_desktop_system_operation, READ_ACTIONS, WRITE_ACTIONS
 from .common import terminal_permission_required
 
 
@@ -71,10 +73,53 @@ def desktop_action(request, host_id, builder):
 @api_view(["POST"])
 @terminal_permission_required
 def terminal_process_terminate(request, host_id):
-    return desktop_action(request, host_id, lambda: process_terminate_command(request.data.get("pid"), request.data.get("startedAt")))
+    return desktop_action(request, host_id, lambda: process_terminate_command(request.data.get("pid"), request.data.get("startedAt"), request.data.get('signal', 'TERM')))
 
 
 @api_view(["POST"])
 @terminal_permission_required
 def terminal_service_action(request, host_id):
     return desktop_action(request, host_id, lambda: service_action_command(request.data.get("name"), request.data.get("action")))
+
+
+@api_view(["POST"])
+@terminal_permission_required
+def terminal_desktop_files(request, host_id):
+    if not isinstance(request.data, dict) or not isinstance(request.data.get('action'), str):
+        return bad_request('请提供有效的操作参数')
+    host, error = desktop_host(host_id)
+    if error is not None:
+        return error
+    action = request.data.get('action', '')
+    mutation = action not in ('search', 'trash-list')
+    label = '桌面文件操作 ' + (action if action in FILE_ACTIONS else '拒绝无效操作')
+    try:
+        result = run_desktop_file_operation(host, request.user.pk, dict(request.data))
+    except (ValueError, TypeError, OSError, TerminalConnectionError) as error:
+        if mutation:
+            audit_desktop_action(request, host, label, False)
+        return bad_request(error)
+    if mutation:
+        audit_desktop_action(request, host, label, True)
+    return Response(result)
+
+
+@api_view(["POST"])
+@terminal_permission_required
+def terminal_desktop_system(request, host_id):
+    if not isinstance(request.data, dict) or not isinstance(request.data.get('action'), str):
+        return bad_request('请提供有效的操作参数')
+    host, error = desktop_host(host_id)
+    if error is not None:
+        return error
+    payload = dict(request.data)
+    mutation = payload.get('action') not in READ_ACTIONS
+    action = payload['action']
+    label = '桌面系统操作 ' + (action if action in READ_ACTIONS | WRITE_ACTIONS else '拒绝无效操作')
+    try:
+        result = run_desktop_system_operation(host, payload)
+    except (ValueError, TypeError, OSError, TerminalConnectionError) as error:
+        if mutation: audit_desktop_action(request, host, label, False)
+        return bad_request(error)
+    if mutation: audit_desktop_action(request, host, label, True)
+    return Response(result)

@@ -4,9 +4,12 @@ from django.test import SimpleTestCase
 
 from web_terminal import routing, urls, views
 from web_terminal.consumers import RdpTerminalConsumer, TerminalConsumer
+from database_management.consumers import DatabaseTransferConsumer
 
 
 EXPECTED_HTTP_ROUTES = [
+    ('web-terminal/hosts/<int:host_id>/desktop/system/', None, 'terminal_desktop_system', 'view'),
+    ('web-terminal/hosts/<int:host_id>/desktop/files/', None, 'terminal_desktop_files', 'view'),
     ("web-terminal/hosts/<int:host_id>/processes/", None, "terminal_processes", "view"),
     ("web-terminal/hosts/<int:host_id>/processes/terminate/", None, "terminal_process_terminate", "view"),
     ("web-terminal/hosts/<int:host_id>/services/", None, "terminal_services", "view"),
@@ -168,6 +171,7 @@ EXPECTED_WEBSOCKET_ROUTES = [
         "TerminalConsumer",
         TerminalConsumer,
     ),
+    ('ws/database-transfers/', None, 'DatabaseTransferConsumer', DatabaseTransferConsumer),
 ]
 
 

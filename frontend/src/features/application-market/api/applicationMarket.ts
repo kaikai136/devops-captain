@@ -56,7 +56,7 @@ export function createApplicationMarketTask(payload: {
   return apiPost<ApplicationMarketTask>(`${baseUrl}/tasks/`, payload);
 }
 
-export function listApplicationMarketTasks(params: { page?: number; pageSize?: number; status?: string; keyword?: string } = {}) {
+export function listApplicationMarketTasks(params: { page?: number; pageSize?: number; status?: string; keyword?: string; target?: string } = {}) {
   return apiGet<ApplicationMarketPage<ApplicationMarketTask>>(`${baseUrl}/tasks/${toQuery(params)}`);
 }
 

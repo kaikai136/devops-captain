@@ -12,6 +12,7 @@ import {
   sortEntries,
   useSftpBrowser,
   clearSftpFileClipboard,
+  waitForTransfer,
   type SftpBrowserApi,
   type SftpSession,
 } from '../useSftpBrowser';
@@ -452,6 +453,47 @@ describe('useSftpBrowser', () => {
     expect(browser.transferRecords.value[0]).toMatchObject({ status: 'success', progress: 100, completedFiles: 1 });
   });
 
+  it('pauses transfer work, resumes it, and keeps paused tasks active', async () => {
+    const { browser } = createBrowser(createApi());
+    const record = browser.createTransferRecord('download', 'test', '/test', 1);
+    browser.pauseTransfer(record);
+    const continued = vi.fn();
+    const waiting = waitForTransfer(record).then(continued);
+    await Promise.resolve();
+    expect(continued).not.toHaveBeenCalled();
+    expect(browser.hasRunningTransfers.value).toBe(true);
+    browser.clearTransferRecords(); expect(browser.transferRecords.value).toHaveLength(1);
+    browser.resumeTransfer(record); await waiting;
+    expect(continued).toHaveBeenCalledOnce();
+  });
+  it('uses the desktop recycle handler instead of permanently deleting files', async () => {
+    const api = createApi(); const recycle = vi.fn().mockResolvedValue({ deleted: true });
+    const browser = useSftpBrowser({ session: { key: 'desktop-10', hostId: 10, currentCwd: '' }, api, deleteEntry: recycle });
+    browser.openDeleteDialog(alphaEntry); await browser.confirmDelete();
+    expect(recycle).toHaveBeenCalledWith(10, { path: alphaEntry.path });
+    expect(api.deleteEntry).not.toHaveBeenCalled(); expect(browser.deleteDialog.value.visible).toBe(false);
+  });
+  it('cancelling a paused transfer releases the wait without doing more work', async () => {
+    const { browser } = createBrowser(createApi());
+    const record = browser.createTransferRecord('download', 'test', '/test', 1);
+    browser.pauseTransfer(record);
+    const waiting = waitForTransfer(record);
+    browser.cancelTransfer(record);
+    await expect(waiting).rejects.toMatchObject({ name: 'AbortError' });
+    expect(browser.hasRunningTransfers.value).toBe(false);
+  });
+  it('retries a failed task using a fresh abort signal', async () => {
+    const browser = useSftpBrowser({ session: { key: 'host-10', hostId: 10, currentCwd: '' }, api: createApi(), confirm: () => true });
+    const record = browser.createTransferRecord('download', 'test', '/test', 1);
+    const oldSignal = record.abortController.signal;
+    const work = vi.fn().mockRejectedValueOnce(new Error('connection reset')).mockResolvedValueOnce(undefined);
+    await expect(browser.runTransfer(record, work)).rejects.toThrow('connection reset');
+    expect(record.retryable).toBe(true);
+    await browser.retryTransfer(record);
+    expect(work).toHaveBeenCalledTimes(2);
+    expect(record.status).toBe('success'); expect(record.retryable).toBe(false);
+    expect(record.abortController.signal).not.toBe(oldSignal);
+  });
   it('keeps list failures in the browser error state and invokes unauthorized handling first', async () => {
     const unauthorized = new Error('登录已失效');
     const onUnauthorized = vi.fn().mockReturnValue(true);

@@ -4,10 +4,11 @@ import type { InputInstance } from 'element-plus';
 import AppIcon from '@shared/components/AppIcon.vue';
 import type { TerminalFileEntry } from '../../types';
 import type { SftpRenameState } from '../../composables/useSftpBrowser';
-import { calculateVirtualWindow } from '../../utils/virtualList';
+import { calculateVirtualGridWindow, calculateVirtualWindow } from '../../utils/virtualList';
 
 const props = defineProps<{
   active: boolean;
+  iconView?: boolean;
   path: string;
   entries: TerminalFileEntry[];
   selectedPaths: Set<string>;
@@ -43,16 +44,16 @@ const renameInput = ref<InputInstance | null>(null);
 const pathDraft = ref(props.path);
 const scrollTop = ref(0);
 const viewportHeight = ref(0);
+const viewportWidth = ref(0);
+const columns = computed(() => props.iconView ? Math.max(1, Math.floor(viewportWidth.value / 106)) : 1);
 let resizeObserver: ResizeObserver | null = null;
 
-const viewportWindow = computed(() => calculateVirtualWindow(
-  props.entries.length,
-  scrollTop.value,
-  viewportHeight.value,
-));
+const viewportWindow = computed(() => props.iconView
+  ? calculateVirtualGridWindow(props.entries.length, scrollTop.value, viewportHeight.value, viewportWidth.value)
+  : calculateVirtualWindow(props.entries.length, scrollTop.value, viewportHeight.value));
 const visibleEntries = computed(() => props.entries.slice(viewportWindow.value.start, viewportWindow.value.end));
 const virtualSpacerStyle = computed(() => ({ height: `${viewportWindow.value.totalHeight}px` }));
-const virtualWindowStyle = computed(() => ({ transform: `translateY(${viewportWindow.value.offset}px)` }));
+const virtualWindowStyle = computed(() => ({ transform: `translateY(${viewportWindow.value.offset}px)`, ...(props.iconView ? { display: 'grid', gridTemplateColumns: `repeat(${columns.value}, minmax(0, 1fr))` } : {}) }));
 
 watch(() => props.rename?.path, async (path) => {
   if (!path) return;
@@ -65,7 +66,7 @@ watch(() => props.path, () => {
   scrollTop.value = 0;
   if (list.value) list.value.scrollTop = 0;
 });
-watch(() => props.entries.length, async () => {
+watch([() => props.entries.length, columns], async () => {
   await nextTick();
   clampScrollPosition();
 });
@@ -80,6 +81,7 @@ onBeforeUnmount(() => resizeObserver?.disconnect());
 
 function syncViewportHeight() {
   viewportHeight.value = list.value?.clientHeight ?? 0;
+  viewportWidth.value = list.value?.clientWidth ?? 0;
 }
 function clampScrollPosition() {
   const element = list.value;
@@ -120,8 +122,8 @@ defineExpose({ list });
     />
     <el-button circle title="跳转目录" aria-label="跳转目录" :disabled="!active || loading || !pathDraft.trim()" @click="navigateToPath()"><AppIcon name="folder" :size="14" /></el-button>
   </div>
-  <div class="terminal-file-table">
-    <div class="terminal-file-table-head">
+  <div class="terminal-file-table" :class="{ 'desktop-icon-view': iconView }">
+    <div v-if="!iconView" class="terminal-file-table-head">
       <el-button text>名称 <em>▲</em></el-button><span>修改时间</span><span>大小</span><span>权限</span><span>所有者</span><span>组</span>
     </div>
     <div
@@ -156,7 +158,8 @@ defineExpose({ list });
             @keydown.enter.prevent="openDirectory(entry)"
           >
             <span class="terminal-file-name">
-              <AppIcon :name="entry.type === 'directory' ? 'folder' : 'settings'" :size="15" />
+              <span v-if="iconView" class="desktop-file-art" :class="entry.type === 'directory' ? 'is-folder' : /\.(zip|gz|tar|7z|rar)$/i.test(entry.name) ? 'is-archive' : 'is-document'" aria-hidden="true"><span v-if="entry.type !== 'directory'">{{ /\.(zip|gz|tar|7z|rar)$/i.test(entry.name) ? 'ZIP' : '‹/›' }}</span></span>
+              <AppIcon v-else :name="entry.type === 'directory' ? 'folder' : 'settings'" :size="15" />
               <el-input
                 v-if="rename?.path === entry.path"
                 ref="renameInput"

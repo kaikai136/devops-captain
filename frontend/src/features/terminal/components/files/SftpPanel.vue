@@ -29,6 +29,7 @@ import FileToolbar from './FileToolbar.vue';
 import FileUploadDialog from './FileUploadDialog.vue';
 
 interface Props {
+  iconView?: boolean;
   visible: boolean;
   active: boolean;
   terminalAvailable: boolean;
@@ -37,6 +38,7 @@ interface Props {
   currentCwd: string;
   nodeName: string;
   handleUnauthorized: (error: unknown) => boolean;
+  recycleEntry?: (hostId: number, payload: { path: string }) => Promise<{ deleted: boolean }>;
 }
 interface DroppedFileSystemEntry {
   isFile: boolean;
@@ -110,6 +112,7 @@ const session = computed<SftpSession | null>(() => {
 });
 const browser = useSftpBrowser({
   session,
+  deleteEntry: props.recycleEntry,
   onUnauthorized: props.handleUnauthorized,
   confirmOverwrite: async (message) => {
     const originalKey = props.sessionKey;
@@ -157,7 +160,7 @@ const fileContextMenuItems = computed<FileContextMenuItem[]>(() => {
     { id: 'copy', label: '复制', icon: 'copy', toolbar: true, enabled: targetEntries.length > 0, action: () => browser.copyFiles(targetEntries) },
     { id: 'paste', label: '粘贴', icon: 'clipboard', toolbar: true, enabled: browser.canPasteFiles.value, action: pasteClipboardFiles },
     { id: 'rename', label: '重命名', icon: 'edit', toolbar: true, enabled: isSingle && !isParent, action: () => { if (entry) browser.startRename(entry); } },
-    { id: 'delete', label: '删除', icon: 'trash', toolbar: true, enabled: targetEntries.length > 0, danger: true, action: () => browser.openDeleteDialog(targetEntries) },
+    { id: 'delete', label: props.recycleEntry ? '移入回收站' : '删除', icon: 'trash', toolbar: true, enabled: targetEntries.length > 0, danger: true, action: () => browser.openDeleteDialog(targetEntries) },
     {
       id: 'open', label: '打开', icon: isDirectory ? 'folder' : 'file',
       enabled: Boolean(entry) && (isDirectory ? (isSingle || isParent) : isSingle),
@@ -226,10 +229,11 @@ const deleteVisualType = computed(() => {
   if (deleteEntries.value.length === 1) return deleteEntries.value[0].type;
   return deleteEntries.value.length > 0 && deleteEntries.value.every((entry) => entry.type === 'directory') ? 'directory' : 'file';
 });
-const deleteTitle = computed(() => deleteEntries.value.length > 1
+const deleteTitle = computed(() => props.recycleEntry ? `将所选 ${deleteEntries.value.length} 项移入回收站？` : deleteEntries.value.length > 1
   ? `确定要删除所选 ${deleteEntries.value.length} 项吗？`
   : `确定要删除“${deleteEntries.value[0]?.name ?? ''}”吗？`);
 const deleteDescription = computed(() => {
+  if (props.recycleEntry) return '文件移入当前账户的主机回收站，可从桌面回收站还原。跨文件系统移动会被拒绝，不会改用永久删除。';
   if (deleteEntries.value.length <= 1) {
     return `此操作会从远端主机删除该${deleteEntries.value[0]?.type === 'directory' ? '目录及其内容' : '文件'}。`;
   }
@@ -274,7 +278,10 @@ function openEntry(entry: TerminalFileEntry) {
 }
 defineExpose({
   refresh: () => browser.loadDirectory(browser.path.value, { force: true }),
-  hasPendingTransfers: browser.isTransferringFiles,
+  hasPendingTransfers: computed(() => browser.isTransferringFiles.value || browser.hasRunningTransfers.value || browser.deleteDialog.value.deleting || browser.createDialog.value.saving || browser.propertiesDialog.value.saving || Boolean(browser.rename.value?.saving)),
+  currentDirectory: browser.path,
+  selectedFilePaths: computed(() => browser.selectedEntries.value.filter(entry => !isParentEntry(entry)).map(entry => getEntryResolvedPath(entry, browser.path.value))),
+  openPath: (path: string) => browser.loadDirectory(path, { force: true }),
 });
 function openFileContextMenu(entry: TerminalFileEntry, event: MouseEvent) {
   if (!props.active) return;
@@ -373,7 +380,7 @@ function startMarquee(event: MouseEvent) {
   if (!props.active || event.button !== 0 || !list) return;
   const target = event.target as Element | null;
   const currentTarget = event.currentTarget as Element | null;
-  const isListBlank = target === currentTarget && currentTarget?.classList.contains('terminal-file-list');
+  const isListBlank = currentTarget?.classList.contains('terminal-file-list') && (target === currentTarget || Boolean(props.iconView && !target?.closest('.terminal-file-item, input')));
   const isFileRow = currentTarget?.classList.contains('terminal-file-item') && !target?.closest('input');
   if (!isListBlank && !isFileRow) return;
   event.preventDefault();
@@ -425,13 +432,19 @@ function updateMarqueeSelection() {
     bottom: Math.max(state.startY, state.currentY),
   };
   const intersectsListWidth = box.right >= 0 && box.left <= list.clientWidth;
-  const firstIndex = Math.max(0, Math.floor(box.top / TERMINAL_FILE_ROW_HEIGHT));
+  const columns = props.iconView ? Math.max(1, Math.floor(list.clientWidth / 106)) : 1;
+  const rowHeight = props.iconView ? 120 : TERMINAL_FILE_ROW_HEIGHT;
+  const columnWidth = list.clientWidth / columns;
+  const firstIndex = Math.max(0, Math.floor(box.top / rowHeight) * columns);
   const lastIndex = Math.min(
     browser.entries.value.length - 1,
-    Math.floor(box.bottom / TERMINAL_FILE_ROW_HEIGHT),
+    (Math.floor(box.bottom / rowHeight) + 1) * columns - 1,
   );
   const selected = intersectsListWidth && lastIndex >= firstIndex
-    ? browser.entries.value.slice(firstIndex, lastIndex + 1).filter((entry) => !isParentEntry(entry))
+    ? browser.entries.value.slice(firstIndex, lastIndex + 1).filter((entry, index) => {
+      const column = (firstIndex + index) % columns;
+      return !isParentEntry(entry) && (!props.iconView || ((column + 1) * columnWidth >= box.left && column * columnWidth <= box.right));
+    })
     : [];
   const nextPaths = new Set(state.additive ? state.basePaths : []);
   for (const entry of selected) nextPaths.add(entry.path);
@@ -566,7 +579,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div v-show="visible" ref="root" class="terminal-file-browser" :style="panelStyle">
+  <div v-show="visible" ref="root" class="terminal-file-browser" :class="{ 'desktop-explorer-browser': iconView }" :style="panelStyle">
     <header class="terminal-file-title">
       <strong>文件浏览器</strong>
       <span class="terminal-file-node">{{ nodeName }}</span>
@@ -596,6 +609,7 @@ onBeforeUnmount(() => {
         <FileTable
           ref="fileTable"
           :active="active"
+          :icon-view="iconView"
           :path="browser.path.value"
           :entries="browser.entries.value"
           :selected-paths="browser.selectedPaths.value"
@@ -650,13 +664,16 @@ onBeforeUnmount(() => {
         </el-button>
       </div>
     </footer>
-    <FileDownloadDialog
+    <FileDownloadDialog v-show="!iconView || browser.transferRecords.value.length > 0"
       :records="browser.transferRecords.value"
       :has-running="browser.hasRunningTransfers.value"
       :has-clearable="browser.hasClearableTransfers.value"
       :height="transferPanelHeight"
       :max-height="maxTransferPanelHeight"
       @cancel="browser.cancelTransfer"
+      @pause="browser.pauseTransfer"
+      @resume="browser.resumeTransfer"
+      @retry="browser.retryTransfer"
       @cancel-all="browser.cancelAllTransfers"
       @clear="browser.clearTransferRecords"
       @resize="setTransferPanelHeight"
@@ -684,7 +701,7 @@ onBeforeUnmount(() => {
           <div class="terminal-file-delete-actions popup-actions">
             <el-button :disabled="browser.deleteDialog.value.deleting" @click="browser.closeDeleteDialog">取消</el-button>
             <el-button type="danger" :loading="browser.deleteDialog.value.deleting" :disabled="browser.deleteDialog.value.deleting" @click="browser.confirmDelete">
-              {{ browser.deleteDialog.value.deleting ? '删除中...' : '删除' }}
+              {{ browser.deleteDialog.value.deleting ? '处理中...' : props.recycleEntry ? '移入回收站' : '删除' }}
             </el-button>
           </div>
         </section>

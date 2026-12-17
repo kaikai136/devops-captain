@@ -100,5 +100,19 @@ export function useDesktopWindows() {
     const ids = order.value.filter(id => windows.value.some(item => item.id === id && !item.minimized));
     if (ids.length > 1) focus(ids[0]);
   }
-  return { windows, order, activeId, open, close, focus, toggleTask, fit, showDesktop, maximize, snap, cascade, cycle };
+  function tile(bounds: DesktopBounds) {
+    const visible = windows.value.filter(item => !item.minimized);
+    if (!visible.length) return;
+    hiddenForDesktop.value = [];
+    const columns = Math.max(1, Math.ceil(Math.sqrt(visible.length * bounds.width / Math.max(1, bounds.height))));
+    const count = Math.min(columns, visible.length);
+    const rows = Math.ceil(visible.length / count);
+    visible.forEach((item, index) => {
+      item.maximized = false; item.snapped = null;
+      const x = Math.floor(index % count * bounds.width / count);
+      const y = Math.floor(Math.floor(index / count) * bounds.height / rows);
+      Object.assign(item, { x, y, width: Math.floor((index % count + 1) * bounds.width / count) - x, height: Math.floor((Math.floor(index / count) + 1) * bounds.height / rows) - y });
+    });
+  }
+  return { windows, order, activeId, open, close, focus, toggleTask, fit, showDesktop, maximize, snap, cascade, cycle, tile };
 }

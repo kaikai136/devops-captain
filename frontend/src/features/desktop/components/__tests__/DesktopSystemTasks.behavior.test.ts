@@ -76,7 +76,7 @@ describe('desktop host action confirmation', () => {
     const process = { pid: 42, name: 'worker', startedAt: 'Wed Dec 16 10:20:00 2026' };
     api.terminateDesktopProcess.mockRejectedValue(new Error('Process has changed; refresh the list'));
     await state.execute(process, 'terminate');
-    expect(api.terminateDesktopProcess).toHaveBeenCalledWith(10, process);
+    expect(api.terminateDesktopProcess).toHaveBeenCalledWith(10, process, 'TERM');
     expect(state.actionError.value).toContain('Process has changed');
     expect(state.busy.value).toBe(false);
   });
