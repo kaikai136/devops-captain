@@ -4,6 +4,7 @@ from pathlib import Path
 from django.conf import settings
 from django.http import FileResponse, Http404
 from django.views.decorators.http import require_GET
+from django.views.decorators.clickjacking import xframe_options_sameorigin
 
 
 @require_GET
@@ -17,8 +18,14 @@ def frontend_terminal(_request):
 
 
 @require_GET
+@xframe_options_sameorigin
 def frontend_host_terminal(_request):
     return serve_frontend_html("host-terminal.html")
+
+
+@require_GET
+def frontend_host_desktop(_request):
+    return serve_frontend_html("host-desktop.html")
 
 
 @require_GET

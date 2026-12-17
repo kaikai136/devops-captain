@@ -57,6 +57,7 @@ export default defineConfig({
         main: resolve(__dirname, 'index.html'),
         terminal: resolve(__dirname, 'terminal.html'),
         hostTerminal: resolve(__dirname, 'host-terminal.html'),
+        hostDesktop: resolve(__dirname, 'host-desktop.html'),
       },
       output: {
         manualChunks(id) {

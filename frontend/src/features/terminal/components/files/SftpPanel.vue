@@ -272,7 +272,10 @@ function openEntry(entry: TerminalFileEntry) {
   if (entry.type === 'directory') browser.openDirectory(entry);
   else emit('openFile', { ...entry, path: getEntryResolvedPath(entry, browser.path.value) }, 'edit');
 }
-defineExpose({ refresh: () => browser.loadDirectory(browser.path.value, { force: true }) });
+defineExpose({
+  refresh: () => browser.loadDirectory(browser.path.value, { force: true }),
+  hasPendingTransfers: browser.isTransferringFiles,
+});
 function openFileContextMenu(entry: TerminalFileEntry, event: MouseEvent) {
   if (!props.active) return;
   if (!browser.isSelected(entry)) browser.setSelection([entry], isParentEntry(entry) ? '' : entry.path);

@@ -44,6 +44,7 @@ const emit = defineEmits<{
   'open-terminal': [host: ManagedHost];
   'open-detail': [host: ManagedHost];
   'open-simple-terminal': [host: ManagedHost];
+  'open-desktop': [host: ManagedHost];
   edit: [host: ManagedHost];
   verify: [host: ManagedHost];
   delete: [host: ManagedHost];
@@ -200,6 +201,9 @@ function formatHostSystem(host: ManagedHost) {
             @click="emit('verify', host)"
           >
             <AppIcon name="rotate" :size="16" />
+          </el-button>
+          <el-button v-if="props.canOpenTerminal" text class="host-action-icon" title="桌面" aria-label="桌面" @click="emit('open-desktop', host)">
+            <AppIcon name="monitor" :size="16" />
           </el-button>
           <el-button v-if="props.canOpenTerminal" text class="host-action-icon" title="终端" aria-label="终端" @click="emit('open-simple-terminal', host)">
             <AppIcon name="terminal" :size="16" />

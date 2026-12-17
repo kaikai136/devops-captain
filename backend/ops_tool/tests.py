@@ -21,6 +21,10 @@ class FrontendServingTests(SimpleTestCase):
             encoding="utf-8",
         )
         self.banner_bytes = b"\x89PNG\r\n\x1a\nbrand"
+        (self.frontend_dist / "host-desktop.html").write_text(
+            '<!doctype html><html><body><div id="host-desktop-app"></div></body></html>',
+            encoding="utf-8",
+        )
         (self.frontend_dist / "captain-banner.png").write_bytes(self.banner_bytes)
         self.static_root = self.frontend_dist / "static-root"
         self.static_root.mkdir()
@@ -48,7 +52,18 @@ class FrontendServingTests(SimpleTestCase):
             response = self.client.get("/host-terminal.html?host=1")
 
         self.assertEqual(response.status_code, 200)
+        self.assertEqual(response["X-Frame-Options"], "SAMEORIGIN")
         self.assertIn(b'id="host-terminal-app"', b"".join(response.streaming_content))
+
+    def test_host_desktop_html_serves_desktop_entry_with_querystring(self):
+        with override_settings(FRONTEND_DIST_DIR=self.frontend_dist, STATIC_ROOT=self.static_root):
+            response = self.client.get("/host-desktop.html?host=1")
+        try:
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(response["X-Frame-Options"], "DENY")
+            self.assertIn(b'id="host-desktop-app"', b"".join(response.streaming_content))
+        finally:
+            response.close()
 
     def test_frontend_route_falls_back_to_index(self):
         with override_settings(FRONTEND_DIST_DIR=self.frontend_dist, STATIC_ROOT=self.static_root):

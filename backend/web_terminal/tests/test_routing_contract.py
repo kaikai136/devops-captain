@@ -7,6 +7,10 @@ from web_terminal.consumers import RdpTerminalConsumer, TerminalConsumer
 
 
 EXPECTED_HTTP_ROUTES = [
+    ("web-terminal/hosts/<int:host_id>/processes/", None, "terminal_processes", "view"),
+    ("web-terminal/hosts/<int:host_id>/processes/terminate/", None, "terminal_process_terminate", "view"),
+    ("web-terminal/hosts/<int:host_id>/services/", None, "terminal_services", "view"),
+    ("web-terminal/hosts/<int:host_id>/services/action/", None, "terminal_service_action", "view"),
     ("web-terminal/hosts/<int:host_id>/images/", None, "terminal_images", "view"),
     ("web-terminal/hosts/<int:host_id>/networks/", None, "terminal_networks", "view"),
     ("web-terminal/hosts/<int:host_id>/volumes/", None, "terminal_volumes", "view"),

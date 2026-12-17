@@ -1,6 +1,5 @@
 import { onScopeDispose, ref, watch, type Ref } from 'vue';
 import { openSimpleTerminalPopup } from '../../terminal/utils/simpleHostTerminal';
-import type { ManagedHost } from '../types';
 import {
   containerTerminalUrl, controlHostContainer, getHostContainerLogs,
   type ContainerAction, type HostContainer,
@@ -9,7 +8,7 @@ import {
 export const containerActionLabels: Record<ContainerAction, string> = { start: '启动', stop: '停止', restart: '重启' };
 
 export function useHostContainerOperations(
-  host: Ref<ManagedHost>, enabled: Ref<boolean>, refresh: () => Promise<void>,
+  host: Ref<{ id: number }>, enabled: Ref<boolean>, refresh: () => Promise<void>,
   confirm: (container: HostContainer, action: ContainerAction) => Promise<unknown>,
   api = { control: controlHostContainer, logs: getHostContainerLogs, open: openSimpleTerminalPopup },
 ) {

@@ -4,6 +4,10 @@ from . import views
 
 
 urlpatterns = [
+    path("web-terminal/hosts/<int:host_id>/processes/", views.terminal_processes),
+    path("web-terminal/hosts/<int:host_id>/processes/terminate/", views.terminal_process_terminate),
+    path("web-terminal/hosts/<int:host_id>/services/", views.terminal_services),
+    path("web-terminal/hosts/<int:host_id>/services/action/", views.terminal_service_action),
     path("web-terminal/hosts/<int:host_id>/images/", views.terminal_images),
     path("web-terminal/hosts/<int:host_id>/networks/", views.terminal_networks),
     path("web-terminal/hosts/<int:host_id>/volumes/", views.terminal_volumes),

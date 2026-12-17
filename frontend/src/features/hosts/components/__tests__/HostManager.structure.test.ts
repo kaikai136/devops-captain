@@ -359,6 +359,7 @@ describe('HostManager component structure', () => {
       sort: 'setHostSort',
       'open-terminal': 'openWebTerminal',
       'open-simple-terminal': 'openSimpleHostTerminal',
+      'open-desktop': 'openDesktop',
       edit: 'editManagedHost',
       verify: 'verifyManagedHost',
       delete: 'deleteManagedHost',
@@ -574,20 +575,24 @@ describe('HostManager component structure', () => {
     expectDirective(perColumn, 'on', 'change', "emit('update-column', column.key, $event)");
   });
 
-  it('uses icon row actions in edit, verify, terminal, delete order', () => {
+  it('uses permission gated desktop and terminal row actions', () => {
     const tableRoot = templateRoot('src/features/hosts/components/HostTable.vue');
     const actionButtons = findElements(tableRoot, 'el-button').filter((button) => hasStaticClass(button, 'host-action-icon'));
 
-    expect(actionButtons).toHaveLength(4);
+    expect(actionButtons).toHaveLength(5);
+    expect(directiveExpression(actionButtons[2], 'on', 'click')).toBe("emit('open-desktop', host)");
+    expectDirective(actionButtons[2], 'if', undefined, 'props.canOpenTerminal');
+    expect(staticAttribute(actionButtons[2], 'title')).toBe('桌面');
+    expect(staticAttribute(actionButtons[2], 'aria-label')).toBe('桌面');
     expect(directiveExpression(actionButtons[0], 'on', 'click')).toBe("emit('edit', host)");
     expect(directiveExpression(actionButtons[1], 'on', 'click')).toBe("emit('verify', host)");
-    expect(directiveExpression(actionButtons[2], 'on', 'click')).toBe("emit('open-simple-terminal', host)");
-    expect(directiveExpression(actionButtons[3], 'on', 'click')).toBe("emit('delete', host)");
-    expectDirective(actionButtons[2], 'if', undefined, 'props.canOpenTerminal');
-    expect(staticAttribute(actionButtons[2], 'title')).toBe('终端');
-    expect(staticAttribute(actionButtons[2], 'aria-label')).toBe('终端');
+    expect(directiveExpression(actionButtons[3], 'on', 'click')).toBe("emit('open-simple-terminal', host)");
+    expect(directiveExpression(actionButtons[4], 'on', 'click')).toBe("emit('delete', host)");
+    expectDirective(actionButtons[3], 'if', undefined, 'props.canOpenTerminal');
+    expect(staticAttribute(actionButtons[3], 'title')).toBe('终端');
+    expect(staticAttribute(actionButtons[3], 'aria-label')).toBe('终端');
 
-    const terminalIcon = findElements({ ...tableRoot, children: actionButtons[2].children } as RootNode, 'AppIcon')[0];
+    const terminalIcon = findElements({ ...tableRoot, children: actionButtons[3].children } as RootNode, 'AppIcon')[0];
     expect(terminalIcon).toBeTruthy();
     expect(staticAttribute(terminalIcon, 'name')).toBe('terminal');
   });
@@ -658,7 +663,7 @@ describe('HostManager component structure', () => {
     expect(managerScript).toContain("if (column.key === 'actions') return 'var(--host-actions-column-width)'");
     expect(managerScript).toContain("'--host-select-column-width': '32px'");
     expect(managerScript).toContain("'--host-status-column-width': '86px'");
-    expect(managerScript).toContain("'--host-actions-column-width': '132px'");
+    expect(managerScript).toContain("'--host-actions-column-width': '172px'");
     expect(managerScript).toContain("'--host-status-sticky-right': actionsVisible ? 'var(--host-actions-column-width)' : '0px'");
     expect(findByClass(tableRoot, 'div', 'host-platform-cell')).toHaveLength(1);
     const resizeEvents = headerResizeHandles.map((handle) => directiveExpression(handle, 'on', 'mousedown'));

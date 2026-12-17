@@ -876,6 +876,7 @@ class SystemSettingsApiTests(TestCase):
         self.assertFalse(update_response.json()["value"]["enabled"])
 
     def test_watermark_setting_accepts_all_navigation_pages(self):
+        pages = [*FEATURE_PERMISSION_CODE_BY_KEY, "sessionAudits", "webTerminal"]
         response = self.client.post(
             "/api/system/settings/",
             data={
@@ -883,14 +884,31 @@ class SystemSettingsApiTests(TestCase):
                 "value": {
                     "enabled": True,
                     "text": "CAPTAIN",
-                    "pages": ["bulkExecution", "companyDevices", "securityScan"],
+                    "pages": pages,
                 },
             },
             content_type="application/json",
         )
 
-        self.assertEqual(response.status_code, 201)
-        self.assertEqual(response.json()["value"]["pages"], ["bulkExecution", "companyDevices", "securityScan"])
+        self.assertEqual(response.status_code, 201, response.json())
+        self.assertEqual(response.json()["value"]["pages"], pages)
+
+    def test_watermark_setting_updates_and_reads_application_pages(self):
+        SystemSetting.objects.create(key="watermark", value={"enabled": False, "text": "{username}", "pages": []})
+        value = {"enabled": True, "text": "{username}", "pages": ["databaseManagement", "applicationKeys"]}
+
+        response = self.client.put(
+            "/api/system/settings/watermark/",
+            data={"value": value},
+            content_type="application/json",
+        )
+
+        self.assertEqual(response.status_code, 200, response.json())
+        self.assertEqual(response.json()["value"], value)
+        self.assertEqual(SystemSetting.objects.get(key="watermark").value, value)
+        read_response = self.client.get("/api/system/settings/watermark/")
+        self.assertEqual(read_response.status_code, 200)
+        self.assertEqual(read_response.json()["value"], value)
 
     def test_logged_in_user_can_read_watermark_but_cannot_write(self):
         SystemSetting.objects.create(key="watermark", value={"enabled": True, "text": "CAPTAIN", "pages": ["ip"]})

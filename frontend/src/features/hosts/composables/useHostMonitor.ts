@@ -1,5 +1,4 @@
 import { computed, onScopeDispose, ref, shallowRef, watch, type Ref } from 'vue';
-import type { ManagedHost } from '../types';
 import type { TerminalMonitorResponse } from '../../terminal/types';
 import { getHostMonitor } from '../api/monitoring';
 
@@ -34,7 +33,7 @@ export function formatUptime(seconds: number | undefined) {
 }
 
 export function useHostMonitor(
-  host: Ref<ManagedHost>,
+  host: Ref<{ id: number; os: string }>,
   enabled: Ref<boolean>,
   api = { monitor: getHostMonitor },
   refreshIntervalSeconds: Ref<number> = ref(10),

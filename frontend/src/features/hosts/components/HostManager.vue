@@ -30,6 +30,7 @@ import HostTable from './HostTable.vue';
 import type { HostMoveForm, ManagedHostForm } from '../composables/useHostEditor';
 import HostToolbar, { type HostColumnKey } from './HostToolbar.vue';
 import type { ManagedHost } from '../types';
+import { openHostDesktop } from '@features/desktop/utils/entry';
 import '../../../styles/tools/host/detail.css';
 
 const HostDetail = defineAsyncComponent(() => import('./HostDetail.vue'));
@@ -57,7 +58,7 @@ const hostColumnOptions = [
   { key: 'creator', label: '创建者', width: 'minmax(76px, 0.55fr)', minWidth: 76 },
   { key: 'remark', label: '备注', width: 'minmax(104px, 0.82fr)', minWidth: 104 },
   { key: 'status', label: '状态', width: 'minmax(86px, 0.65fr)', minWidth: 86 },
-  { key: 'actions', label: '操作', width: 'minmax(132px, 0.8fr)', minWidth: 132 },
+  { key: 'actions', label: '操作', width: 'minmax(172px, 0.8fr)', minWidth: 172 },
 ] as const;
 
 const defaultVisibleHostColumnKeys = [
@@ -158,6 +159,12 @@ const detailHosts = ref<ManagedHost[]>([]);
 const detailHostId = ref<number | null>(null);
 const selectedDetail = computed(() => detailHosts.value.find((host) => host.id === detailHostId.value) ?? null);
 
+function openDesktop(host: ManagedHost) {
+  if (!canUsePageAction('hosts', 'terminal')) return;
+  try { openHostDesktop(host.id); }
+  catch (error) { showToast('主机桌面', (error as Error).message); }
+}
+
 function openHostDetail(host: ManagedHost) {
   if (!canUsePageAction('hosts', 'terminal')) return;
   closeHostMenus();
@@ -251,7 +258,7 @@ const hostTableStyle = computed<Record<string, string>>(() => {
     '--host-table-min-width': `${Math.max(760, minimumWidth)}px`,
     '--host-select-column-width': '32px',
     '--host-status-column-width': '86px',
-    '--host-actions-column-width': '132px',
+    '--host-actions-column-width': '172px',
     '--host-status-sticky-right': actionsVisible ? 'var(--host-actions-column-width)' : '0px',
   };
 });
@@ -818,6 +825,7 @@ function hostPlatformType(value: string | null | undefined) {
         @open-terminal="openWebTerminal"
         @open-detail="openHostDetail"
         @open-simple-terminal="openSimpleHostTerminal"
+        @open-desktop="openDesktop"
         @edit="editManagedHost"
         @verify="verifyManagedHost"
         @delete="deleteManagedHost"
