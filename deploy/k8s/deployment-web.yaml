@@ -15,8 +15,9 @@ spec:
       labels:
         app: devops-tools-web
     spec:
-      # nodeSelector:
-      #   kubernetes.io/hostname: k8svip-161
+      # Keep the local CA on the same node across Pod replacements.
+      nodeSelector:
+        kubernetes.io/hostname: REPLACE_WITH_NODE_NAME
       containers:
         - name: frontend
           image: registry.cn-beijing.aliyuncs.com/kaikai136/devops-tools-frontend:v5.0.0
@@ -38,7 +39,43 @@ spec:
             limits:
               cpu: 500m
               memory: 256Mi
+        - name: caddy
+          image: caddy:2-alpine
+          env:
+            - name: DOMAIN
+              valueFrom:
+                configMapKeyRef:
+                  name: devops-tools-web-config
+                  key: HTTPS_HOST
+          ports:
+            - name: https
+              containerPort: 443
+          volumeMounts:
+            - name: web-config
+              mountPath: /etc/caddy/Caddyfile
+              subPath: Caddyfile
+              readOnly: true
+            - name: caddy-data
+              mountPath: /data
+            - name: caddy-config
+              mountPath: /config
+          readinessProbe:
+            tcpSocket:
+              port: https
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
       volumes:
         - name: web-config
           configMap:
             name: devops-tools-web-config
+        - name: caddy-data
+          hostPath:
+            path: /data/middleware/devops-tools/caddy
+            type: DirectoryOrCreate
+        - name: caddy-config
+          emptyDir: {}

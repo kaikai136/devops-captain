@@ -85,7 +85,7 @@ django-vue/
     ├── k8s/                 # Kubernetes 部署清单
     ├── backend.Dockerfile   # Django/Daphne 镜像
     ├── frontend.Dockerfile  # Vue 构建与 Nginx 镜像
-    └── docker-compose.yaml  # 五个服务的编排入口
+    └── docker-compose.yaml  # 含默认自签名 HTTPS 的服务编排入口
 ```
 
 ## 本地开发
@@ -187,13 +187,15 @@ http://localhost:5173
 ```bash
 cp deploy/app.conf.example deploy/app.conf
 cp deploy/redis.conf.example deploy/redis.conf
+cp deploy/https.env.example deploy/https.env
+# 默认自动签发通用证书。app.conf 中允许实际访问的 IP 和 HTTPS 来源。
 # 按部署指南填写密钥及站点配置后构建启动
 docker build -f deploy/backend.Dockerfile -t devops-tools-backend:latest .
 docker build -f deploy/frontend.Dockerfile -t devops-tools-frontend:latest .
-docker compose -f deploy/docker-compose.yaml up -d
+docker compose --env-file deploy/https.env -f deploy/docker-compose.yaml up -d
 ```
 
-入口为 `http://localhost:8088`。
+默认直接访问 `https://机器IP`。Compose 与 Kubernetes 在首次启动时自动生成本部署的通用证书，持久化并自动续期。默认名称为 localhost，IP 访问时浏览器会提示地址不匹配。详见部署指南。
 
 
 ## 注意事项

@@ -4,6 +4,21 @@ metadata:
   name: devops-tools-web-config
   namespace: cockpit
 data:
+  # Optional certificate identity. IP clients share this deployment's certificate.
+  HTTPS_HOST: "localhost"
+  Caddyfile: |
+    {
+        skip_install_trust
+        default_sni {$DOMAIN}
+        # Nginx owns port 80; retain HTTP for upstream TLS-terminating Ingress.
+        auto_https disable_redirects
+    }
+
+    {$DOMAIN}, https:// {
+        tls internal
+        encode zstd gzip
+        reverse_proxy 127.0.0.1:80
+    }
   nginx.conf: |
     map $http_x_forwarded_proto $devops_forwarded_proto {
         default $http_x_forwarded_proto;

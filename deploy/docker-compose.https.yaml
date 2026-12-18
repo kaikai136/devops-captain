@@ -1,5 +1,5 @@
 services:
-  # HTTPS edge proxy. Caddy obtains and renews ACME certificates automatically.
+  # Optional public ACME certificates instead of the default internal CA.
   caddy:
     image: caddy:2-alpine
     restart: unless-stopped

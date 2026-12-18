@@ -1,0 +1,10 @@
+{
+	skip_install_trust
+	default_sni {$DOMAIN:localhost}
+}
+
+{$DOMAIN:localhost}, https:// {
+	tls internal
+	encode zstd gzip
+	reverse_proxy frontend:80
+}
