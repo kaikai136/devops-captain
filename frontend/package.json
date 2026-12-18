@@ -5,10 +5,11 @@
   "type": "module",
   "scripts": {
     "dev": "vite --host 0.0.0.0",
-    "build": "vite build",
+    "build": "vite build && npm --prefix ../integrations/fierfly run captain:build && node scripts/copy-fierfly.mjs",
     "preview": "vite preview",
     "test": "vitest",
-    "test:run": "vitest run"
+    "test:run": "vitest run",
+    "build:platform": "vite build"
   },
   "dependencies": {
     "@codemirror/autocomplete": "^6.20.3",

@@ -20,6 +20,11 @@ spec:
       containers:
         - name: backend
           image: registry.cn-beijing.aliyuncs.com/kaikai136/devops-tools-backend:v5.0.0
+          env:
+            - name: FIERFLY_URL
+              value: http://127.0.0.1:3002
+            - name: FIERFLY_TOKEN_FILE
+              value: /data/fierfly/api-token
           ports:
             - name: http
               containerPort: 8000

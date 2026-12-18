@@ -1,0 +1,19 @@
+{
+  "name": "fierfly-shared",
+  "version": "0.3.4",
+  "private": true,
+  "type": "module",
+  "main": "./types.ts",
+  "types": "./types.ts",
+  "exports": {
+    ".": "./types.ts",
+    "./schemas/*": "./schemas/*.ts",
+    "./schemas": "./schemas/index.ts"
+  },
+  "scripts": {
+    "build": "tsc"
+  },
+  "dependencies": {
+    "zod": "^4.6.7"
+  }
+}

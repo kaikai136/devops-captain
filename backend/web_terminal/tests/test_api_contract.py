@@ -5,8 +5,6 @@ from web_terminal import views
 
 
 ENDPOINTS = [
-    ('desktop', 'terminal_desktop_files', '/api/web-terminal/hosts/1/desktop/files/', ('post',)),
-    ('desktop', 'terminal_desktop_system', '/api/web-terminal/hosts/1/desktop/system/', ('post',)),
     ("containers", "terminal_images", "/api/web-terminal/hosts/1/images/", ("post",)),
     ("containers", "terminal_networks", "/api/web-terminal/hosts/1/networks/", ("post",)),
     ("containers", "terminal_volumes", "/api/web-terminal/hosts/1/volumes/", ("post",)),

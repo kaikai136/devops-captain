@@ -1,0 +1,696 @@
+@import "tailwindcss";
+/* EX8.1: Manrope (UI) + Geist Mono (code) — bundled so Electron works offline */
+@import "@fontsource-variable/manrope";
+@import "@fontsource-variable/geist-mono";
+
+/* Enable class-based dark mode for TailwindCSS 4 */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* ── Fierfly Design Tokens — LumenOS v3 (EX8) ──────────
+   Two layers:
+   1. --lumen-*  raw glass layer (mats, edges, fills, accent)
+   2. shadcn semantic tokens mapped onto it, so every ui/
+      primitive picks up the glass look automatically.
+   All tokens registered via @theme inline so TailwindCSS 4
+   auto-generates utilities: bg-background, bg-fill, bg-mat,
+   text-label-3, border-edge, bg-accent-soft, etc.
+   Presets switch via <html> attributes:
+     data-accent="iris|teal|blue|moss"
+     data-glass="heavy|balanced|subtle"
+     data-transparency="off"
+     data-wall-tone="dark"   (dark wallpaper in light mode)
+   @see docs/phases/phase-ex8.md
+   ──────────────────────────────────────────────────────── */
+
+@theme inline {
+  /* ── Core surface ── */
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+
+  /* ── Primary ── */
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+
+  /* ── Secondary ── */
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+
+  /* ── Muted ── */
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+
+  /* ── Accent ── */
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+
+  /* ── Semantic ── */
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
+
+  /* ── Border / Input / Ring ── */
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  /* ── Chrome (window frame, title bar) ── */
+  --color-chrome: var(--chrome);
+  --color-chrome-foreground: var(--chrome-foreground);
+
+  /* ── Taskbar ── */
+  --color-taskbar: var(--taskbar);
+  --color-taskbar-foreground: var(--taskbar-foreground);
+
+  /* ── Sidebar ── */
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+
+  /* ── Charts ── */
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+
+  /* ── Custom: Overlay / Glass / Separator / Dock ── */
+  --color-overlay: var(--overlay);
+  --color-separator: var(--separator);
+  --color-glass: var(--glass);
+  --color-glass-foreground: var(--glass-foreground);
+  --color-glass-border: var(--glass-border);
+  --color-dock-hover: var(--dock-hover);
+  --color-dock-active: var(--dock-active);
+  --color-dock-indicator: var(--dock-indicator);
+
+  /* ── Lumen layer (EX8.1) ── */
+  --color-accent-solid: var(--lumen-accent);
+  --color-accent-hi: var(--lumen-accent-hi);
+  --color-accent-text: var(--lumen-accent-text);
+  --color-accent-soft: var(--lumen-accent-soft);
+  --color-accent-glow: var(--lumen-accent-glow);
+  --color-on-accent: var(--lumen-on-accent);
+  --color-fill: var(--lumen-fill);
+  --color-fill-2: var(--lumen-fill2);
+  --color-chip: var(--lumen-chip);
+  --color-chip-2: var(--lumen-chip2);
+  --color-edge: var(--lumen-edge);
+  --color-edge-2: var(--lumen-edge2);
+  --color-mat-thin: var(--lumen-mat-thin);
+  --color-mat: var(--lumen-mat);
+  --color-mat-thick: var(--lumen-mat-thick);
+  --color-field: var(--lumen-field);
+  --color-field-2: var(--lumen-field2);
+  --color-paper: var(--lumen-paper);
+  --color-track: var(--lumen-track);
+  --color-label: var(--lumen-label);
+  --color-label-2: var(--lumen-label2);
+  --color-label-3: var(--lumen-label3);
+  --color-danger: var(--lumen-danger);
+  --color-term: var(--lumen-term-bg);
+  /* Data-viz hues (fixed in both themes, as in LumenOS) */
+  --color-viz-blue: var(--viz-blue);
+  --color-viz-green: var(--viz-green);
+  --color-viz-amber: var(--viz-amber);
+  --color-viz-violet: var(--viz-violet);
+  --color-viz-red: var(--viz-red);
+  --color-term-fg: var(--lumen-term-fg);
+
+  /* ── Radius: sm 10 · md 14 · lg 18 · xl 22 · 2xl 24 (windows) · 3xl 30 (shell panels) ── */
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: var(--radius);
+  --radius-lg: calc(var(--radius) + 4px);
+  --radius-xl: calc(var(--radius) + 8px);
+  --radius-2xl: 24px;
+  --radius-3xl: 30px;
+
+  /* ── Type ── */
+  --font-sans: 'Manrope Variable', 'Manrope', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+  --font-mono: 'Geist Mono Variable', 'Geist Mono', ui-monospace, 'Cascadia Code', monospace;
+}
+
+:root {
+  --radius: 14px;
+
+  /* ── Lumen raw layer (light, Heavy glass, Iris accent) ── */
+  --lumen-ink: 16, 30, 38;
+  /* Labels are darker than the handoff's .9/.72/.5: light glass renders
+     mid-grey over most wallpapers, where .72 measured 4.2:1 (below WCAG AA).
+     These keep label2 ≈ 5:1 and label3 ≥ 4.5:1 on Heavy glass. */
+  --lumen-label: rgba(16, 30, 38, .95);
+  --lumen-label2: rgba(16, 30, 38, .82);
+  --lumen-label3: rgba(16, 30, 38, .74);
+  --lumen-sep: rgba(16, 30, 38, .1);
+  --lumen-fill: rgba(16, 30, 38, .06);
+  --lumen-fill2: rgba(16, 30, 38, .12);
+  --lumen-mat-thin: rgba(255, 255, 255, .28);
+  --lumen-mat: rgba(255, 255, 255, .42);
+  --lumen-mat-thick: rgba(255, 255, 255, .6);
+  --lumen-field: rgba(255, 255, 255, .45);
+  --lumen-field2: rgba(255, 255, 255, .6);
+  --lumen-paper: rgba(255, 255, 255, .32);
+  --lumen-edge: rgba(255, 255, 255, .42);
+  --lumen-edge2: rgba(255, 255, 255, .62);
+  --lumen-spec: inset 0 1px 0 rgba(255, 255, 255, .55);
+  --lumen-spec2: rgba(255, 255, 255, .8);
+  --lumen-hair: rgba(255, 255, 255, .38);
+  --lumen-chip: rgba(16, 30, 38, .07);
+  --lumen-chip2: rgba(16, 30, 38, .12);
+  --lumen-track: rgba(255, 255, 255, .5);
+  --lumen-card: linear-gradient(150deg, rgba(255, 255, 255, .45), rgba(255, 255, 255, .22));
+  --lumen-panel: linear-gradient(150deg, rgba(255, 255, 255, .42), rgba(255, 255, 255, .26));
+  --lumen-lift: 0 30px 60px -24px rgba(0, 0, 0, .45);
+  --lumen-blur: blur(44px) saturate(190%);
+  --lumen-panel-blur: blur(40px) saturate(180%);
+  /* EX8.11: top menu bar — thin translucent glass over the wallpaper */
+  --lumen-menubar: rgba(255, 255, 255, .3);
+  --lumen-menubar-edge: rgba(16, 30, 38, .08);
+  --lumen-icon-filter: brightness(0) opacity(.85);
+  --lumen-accent: #6A4FB0;
+  --lumen-accent-hi: #8468C8;
+  --lumen-accent-text: #4F3790;
+  --lumen-accent-soft: rgba(106, 79, 176, .15);
+  --lumen-accent-glow: rgba(106, 79, 176, .45);
+  --lumen-on-accent: #fff;
+  --lumen-lit: linear-gradient(180deg, #8468C8, #6A4FB0); /* "lit" toggle tiles */
+  --lumen-danger: #A12C2C;
+  --lumen-wall-scrim: transparent;
+  /* Data-viz hues — vivid and theme-independent, as in the LumenOS System and
+     Activity windows: memory/upload blue, disk/download green, CPU violet,
+     network/loopback amber. Use with the .lumen-glow-* drop shadows. */
+  --viz-blue: #4FA3FF;
+  --viz-green: #34D27B;
+  --viz-amber: #F5B83D;
+  --viz-violet: #7D63FF;
+  --viz-violet-from: #5E3BE6;
+  --viz-violet-to: #A493FF;
+  --viz-red: #FF6B5E;
+  --lumen-text-lift: 0 1px 2px rgba(0, 0, 0, .14);
+  /* Terminal pane: always dark, in both themes (as in LumenOS) */
+  --lumen-term-bg: rgba(9, 13, 19, .8);
+  --lumen-term-fg: #D6DEE4;
+
+  /* ── shadcn semantic tokens mapped onto Lumen ── */
+  --background: #EEF1F4;
+  --foreground: var(--lumen-label);
+  --card: rgba(255, 255, 255, .34);
+  --card-foreground: var(--lumen-label);
+  --popover: rgba(255, 255, 255, .5);
+  --popover-foreground: var(--lumen-label);
+  --primary: var(--lumen-accent);
+  --primary-foreground: var(--lumen-on-accent);
+  --secondary: var(--lumen-fill);
+  --secondary-foreground: var(--lumen-label);
+  --muted: var(--lumen-fill);
+  --muted-foreground: var(--lumen-label2);
+  --accent: var(--lumen-accent-soft);
+  --accent-foreground: var(--lumen-accent-text);
+  --destructive: var(--lumen-danger);
+  --destructive-foreground: #fff;
+  --success: #2F7A4F;
+  --success-foreground: #fff;
+  --warning: #B7791F;
+  --warning-foreground: #fff;
+  --border: var(--lumen-sep);
+  --input: var(--lumen-field);
+  --ring: var(--lumen-accent-glow);
+  --chrome: var(--lumen-mat);
+  --chrome-foreground: var(--lumen-label);
+  --taskbar: rgba(255, 255, 255, .34);
+  --taskbar-foreground: var(--lumen-label);
+  --sidebar: var(--lumen-mat-thin);
+  --sidebar-foreground: var(--lumen-label);
+  --sidebar-primary: var(--lumen-accent);
+  --sidebar-primary-foreground: var(--lumen-on-accent);
+  --sidebar-accent: var(--lumen-accent-soft);
+  --sidebar-accent-foreground: var(--lumen-accent-text);
+  --sidebar-border: var(--lumen-edge);
+  --sidebar-ring: var(--lumen-accent-glow);
+  --chart-1: #6A4FB0;
+  --chart-2: #8468C8;
+  --chart-3: #2F5FB3;
+  --chart-4: #007187;
+  --chart-5: #2F7A4F;
+  --overlay: rgba(0, 0, 0, .32);
+  --separator: var(--lumen-sep);
+  --glass: var(--lumen-mat);
+  --glass-foreground: var(--lumen-label);
+  --glass-border: var(--lumen-edge);
+  --dock-hover: rgba(255, 255, 255, .14);
+  /* EX8.27: an open app's lane at the dock's base (in front: brighter); it fades to 30% at the far edge */
+  --dock-open: rgba(16, 30, 38, .13);
+  --dock-front: rgba(16, 30, 38, .22);
+  --dock-active: var(--lumen-accent-soft);
+  --dock-indicator: var(--lumen-accent);
+}
+
+.dark {
+  --lumen-ink: 255, 255, 255;
+  --lumen-label: rgba(255, 255, 255, .95);
+  --lumen-label2: rgba(255, 255, 255, .72);
+  --lumen-label3: rgba(255, 255, 255, .5);
+  --lumen-sep: rgba(255, 255, 255, .12);
+  --lumen-fill: rgba(255, 255, 255, .08);
+  --lumen-fill2: rgba(255, 255, 255, .16);
+  --lumen-mat-thin: rgba(44, 44, 50, .25);
+  --lumen-mat: rgba(44, 44, 50, .54);
+  --lumen-mat-thick: rgba(44, 44, 50, .72);
+  --lumen-field: rgba(0, 0, 0, .2);
+  --lumen-field2: rgba(255, 255, 255, .06);
+  --lumen-paper: rgba(0, 0, 0, .16);
+  --lumen-edge: rgba(255, 255, 255, .12);
+  --lumen-edge2: rgba(255, 255, 255, .13);
+  --lumen-spec: inset 0 1px 0 rgba(255, 255, 255, .12);
+  --lumen-spec2: rgba(255, 255, 255, .12);
+  --lumen-hair: rgba(255, 255, 255, .10);
+  --lumen-chip: rgba(0, 0, 0, .24);
+  --lumen-chip2: rgba(0, 0, 0, .34);
+  --lumen-track: rgba(255, 255, 255, .14);
+  --lumen-card: linear-gradient(150deg, rgba(255, 255, 255, .10), rgba(255, 255, 255, .03));
+  --lumen-panel: linear-gradient(150deg, rgba(120, 120, 128, .30), rgba(40, 40, 46, .34));
+  --lumen-menubar: rgba(8, 10, 14, .16);
+  --lumen-menubar-edge: rgba(255, 255, 255, .09);
+  --lumen-lift: 0 30px 60px -20px rgba(0, 0, 0, .7);
+  --lumen-icon-filter: brightness(0) invert(1);
+  --lumen-accent: #B9A2FF;
+  --lumen-accent-hi: #D0C2FF;
+  --lumen-accent-text: #D0C2FF;
+  --lumen-accent-soft: rgba(185, 162, 255, .22);
+  --lumen-accent-glow: rgba(185, 162, 255, .35);
+  --lumen-on-accent: #071E25;
+  --lumen-danger: #FF7B72;
+  --lumen-wall-scrim: linear-gradient(180deg, rgba(0, 0, 0, .18), rgba(0, 0, 0, .38));
+  --lumen-text-lift: 0 1px 3px rgba(0, 0, 0, .45);
+
+  --background: #202227;
+  --card: rgba(255, 255, 255, .06);
+  --popover: rgba(60, 60, 68, .6);
+  --success: #7FD3A0;
+  --success-foreground: #071E25;
+  --warning: #F2C66D;
+  --warning-foreground: #071E25;
+  --destructive-foreground: #071E25;
+  --taskbar: rgba(80, 80, 88, .32);
+  --chart-1: #B9A2FF;
+  --chart-2: #D0C2FF;
+  --chart-3: #8AB4FF;
+  --chart-4: #4FC3D6;
+  --chart-5: #7FD3A0;
+  --overlay: rgba(0, 0, 0, .5);
+  --dock-hover: rgba(255, 255, 255, .14);
+  --dock-open: rgba(255, 255, 255, .14);
+  --dock-front: rgba(255, 255, 255, .28);
+}
+
+/* ── Accent presets (data-accent on <html>). Iris is the default above.
+   The lit gradient always uses the light-mode pair, as in LumenOS. ── */
+[data-accent="teal"] { --lumen-accent:#007187; --lumen-accent-hi:#1F8EA3; --lumen-accent-text:#005261; --lumen-accent-soft:rgba(0,113,135,.15); --lumen-accent-glow:rgba(0,113,135,.45); --lumen-lit:linear-gradient(180deg,#1F8EA3,#007187); --chart-1:#007187; --chart-2:#1F8EA3; }
+.dark[data-accent="teal"] { --lumen-accent:#4FC3D6; --lumen-accent-hi:#7AD6E5; --lumen-accent-text:#7AD6E5; --lumen-accent-soft:rgba(79,195,214,.22); --lumen-accent-glow:rgba(79,195,214,.35); --chart-1:#4FC3D6; --chart-2:#7AD6E5; }
+[data-accent="blue"] { --lumen-accent:#2F5FB3; --lumen-accent-hi:#4A7BD0; --lumen-accent-text:#234A8C; --lumen-accent-soft:rgba(47,95,179,.15); --lumen-accent-glow:rgba(47,95,179,.45); --lumen-lit:linear-gradient(180deg,#4A7BD0,#2F5FB3); --chart-1:#2F5FB3; --chart-2:#4A7BD0; }
+.dark[data-accent="blue"] { --lumen-accent:#8AB4FF; --lumen-accent-hi:#AFCBFF; --lumen-accent-text:#AFCBFF; --lumen-accent-soft:rgba(138,180,255,.22); --lumen-accent-glow:rgba(138,180,255,.35); --chart-1:#8AB4FF; --chart-2:#AFCBFF; }
+[data-accent="moss"] { --lumen-accent:#2F7A4F; --lumen-accent-hi:#44935F; --lumen-accent-text:#1F5C3A; --lumen-accent-soft:rgba(47,122,79,.15); --lumen-accent-glow:rgba(47,122,79,.45); --lumen-lit:linear-gradient(180deg,#44935F,#2F7A4F); --chart-1:#2F7A4F; --chart-2:#44935F; }
+.dark[data-accent="moss"] { --lumen-accent:#7FD3A0; --lumen-accent-hi:#A5E3BC; --lumen-accent-text:#A5E3BC; --lumen-accent-soft:rgba(127,211,160,.22); --lumen-accent-glow:rgba(127,211,160,.35); --chart-1:#7FD3A0; --chart-2:#A5E3BC; }
+
+/* ── Glass strength presets (data-glass on <html>). Heavy is the default.
+   Dark = light alpha + .12 (cap .92). ── */
+[data-glass="balanced"] { --lumen-mat-thin:rgba(255,255,255,.42); --lumen-mat:rgba(255,255,255,.56); --lumen-mat-thick:rgba(255,255,255,.72); --lumen-blur:blur(30px) saturate(190%); }
+[data-glass="subtle"]   { --lumen-mat-thin:rgba(255,255,255,.6);  --lumen-mat:rgba(255,255,255,.72); --lumen-mat-thick:rgba(255,255,255,.84); --lumen-blur:blur(18px) saturate(190%); }
+.dark[data-glass="balanced"] { --lumen-mat-thin:rgba(44,44,50,.54); --lumen-mat:rgba(44,44,50,.68); --lumen-mat-thick:rgba(44,44,50,.84); }
+.dark[data-glass="subtle"]   { --lumen-mat-thin:rgba(44,44,50,.72); --lumen-mat:rgba(44,44,50,.84); --lumen-mat-thick:rgba(44,44,50,.92); }
+
+/* Dark wallpaper in light mode: mats + .2 (cap .92) so text stays readable */
+[data-wall-tone="dark"]:not(.dark) { --lumen-mat-thin:rgba(255,255,255,.48); --lumen-mat:rgba(255,255,255,.62); --lumen-mat-thick:rgba(255,255,255,.8); }
+[data-wall-tone="dark"][data-glass="balanced"]:not(.dark) { --lumen-mat-thin:rgba(255,255,255,.62); --lumen-mat:rgba(255,255,255,.76); --lumen-mat-thick:rgba(255,255,255,.92); }
+[data-wall-tone="dark"][data-glass="subtle"]:not(.dark) { --lumen-mat-thin:rgba(255,255,255,.8); --lumen-mat:rgba(255,255,255,.92); --lumen-mat-thick:rgba(255,255,255,.92); }
+
+/* M15.14: a window near its minimum height, where the sign-in screen has to tighten up */
+@custom-variant short (@media (max-height: 640px));
+
+/* "Transparency off" (Settings): near-opaque mats, no blur, solid panels */
+[data-transparency="off"],
+[data-transparency="off"][data-glass],
+[data-transparency="off"][data-wall-tone="dark"]:not(.dark) { --lumen-mat-thin:rgba(255,255,255,.9); --lumen-mat:rgba(255,255,255,.94); --lumen-mat-thick:rgba(255,255,255,.97); --lumen-blur:none; --lumen-panel-blur:none; --lumen-panel:#F3F5F8; --taskbar:#EEF1F4; }
+.dark[data-transparency="off"],
+.dark[data-transparency="off"][data-glass] { --lumen-mat-thin:rgba(44,44,50,.9); --lumen-mat:rgba(44,44,50,.94); --lumen-mat-thick:rgba(44,44,50,.97); --lumen-panel:#22252B; --taskbar:#202227; }
+
+/* ── Base styles ── */
+* {
+  border-color: var(--border);
+}
+
+/* EX8.32: a Mac uses San Francisco, in the app and in a browser on localhost. lib/platform.ts sets
+   the attribute, so every other computer keeps the list in @theme, unchanged. */
+:root[data-platform="mac"] {
+  --font-sans: system-ui, -apple-system, 'Manrope Variable', 'Manrope', sans-serif;
+}
+
+/* The body rule below thins text on a Mac, and native apps don't. Stems were visibly lighter. */
+:root[data-platform="mac"] body {
+  -webkit-font-smoothing: auto;
+  -moz-osx-font-smoothing: auto;
+}
+
+body {
+  font-family: var(--font-sans);
+  background-color: var(--background);
+  color: var(--lumen-label);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  font-variant-numeric: tabular-nums;
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: var(--lumen-label3);
+}
+
+/* ── Surface recipes (EX8.1) ───────────────────────────────
+   In the components layer so Tailwind utilities on the same element
+   (hover:bg-*, ring-*, shadow-*, border-*) can still override them. */
+@layer components {
+  /* Window body */
+  .glass {
+    background: linear-gradient(180deg, rgba(255, 255, 255, .14), rgba(255, 255, 255, 0) 42%), var(--lumen-mat);
+    backdrop-filter: var(--lumen-blur); /* M15.20: no -webkit- twin, the build would keep only that */
+    border: 1px solid var(--lumen-edge);
+    color: var(--lumen-label);
+  }
+  /* Inset pane inside a window (sidebars, toolbars) */
+  .glass-subtle {
+    background: var(--lumen-mat-thin);
+    border: 1px solid var(--lumen-edge);
+  }
+  /* Floating shell panel: dock, launcher, quick settings, menus, toasts */
+  /* EX8.11: top menu bar (28px strip; darkens the wallpaper ~14% in dark mode,
+     measured from the Claude Design screen) */
+  .lumen-menubar {
+    background: var(--lumen-menubar);
+    backdrop-filter: blur(30px) saturate(160%);
+    box-shadow: 0 1px 0 var(--lumen-menubar-edge);
+  }
+  .glass-heavy {
+    background: var(--lumen-panel);
+    backdrop-filter: var(--lumen-panel-blur);
+    border: 1px solid var(--lumen-edge2);
+    box-shadow: inset 0 1px 0 var(--lumen-spec2), var(--lumen-lift);
+    color: var(--lumen-label);
+  }
+  /* Content card inside panels/dashboards */
+  .lumen-card {
+    background: var(--lumen-card);
+    border: 1px solid var(--lumen-edge2);
+    box-shadow: inset 0 1px 0 var(--lumen-spec2);
+  }
+  /* Settings-style section card inside windows */
+  .lumen-section {
+    background: var(--lumen-mat-thin);
+    border: 1px solid var(--lumen-edge);
+    box-shadow: var(--lumen-spec);
+  }
+  /* Recessed well (dock utility group, segmented controls) */
+  .lumen-well {
+    background: var(--lumen-chip);
+    box-shadow: inset 0 1px 3px rgba(0, 0, 0, .3), 0 1px 0 rgba(255, 255, 255, .06);
+  }
+  /* Lit toggle / primary pill / active slider fill */
+  .lumen-lit {
+    background: var(--lumen-lit);
+    color: #fff;
+    box-shadow: 0 6px 18px -6px var(--lumen-accent-glow), inset 0 1px 0 rgba(255, 255, 255, .35);
+  }
+  /* App icon plate (dock + launcher) */
+  .lumen-plate {
+    background: linear-gradient(180deg, rgba(255, 255, 255, .2), rgba(255, 255, 255, .06));
+    border: 1px solid var(--lumen-edge2);
+    box-shadow: inset 0 1px 0 var(--lumen-spec2), 0 6px 14px -8px rgba(0, 0, 0, .45);
+  }
+  /* EX8.27: an open app's lane across the dock, lit from the dock's base;
+     the app in front gets a brighter lane and an accent bar on that edge */
+  .dock-lane {
+    --lane: var(--dock-open);
+    background: linear-gradient(to top, var(--lane), color-mix(in srgb, var(--lane) 30%, transparent));
+  }
+  .dock-lane[data-side="right"] {
+    background: linear-gradient(to left, var(--lane), color-mix(in srgb, var(--lane) 30%, transparent));
+  }
+  .dock-lane-front { --lane: var(--dock-front); }
+  .dock-lane-bar {
+    position: absolute;
+    left: 14px;
+    right: 14px;
+    bottom: 0;
+    height: 3px;
+    border-radius: 3px 3px 0 0;
+    background: var(--lumen-accent);
+    box-shadow: 0 0 10px var(--lumen-accent-glow);
+  }
+  .dock-lane[data-side="right"] .dock-lane-bar {
+    top: 14px;
+    bottom: 14px;
+    left: auto;
+    right: 0;
+    width: 3px;
+    height: auto;
+    border-radius: 3px 0 0 3px;
+  }
+  /* Raised pill input (launcher search, sign-in password) */
+  .lumen-field-raised {
+    background: var(--lumen-mat-thick);
+    border: 1px solid var(--lumen-edge);
+    box-shadow: var(--lumen-spec), var(--lumen-lift);
+  }
+  /* Raised icon tile (card headers, section headers) — 36px, radius 11 */
+  .lumen-tile {
+    background: linear-gradient(180deg, rgba(255, 255, 255, .22), rgba(255, 255, 255, .08));
+    border: 1px solid rgba(255, 255, 255, .2);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .3), 0 6px 14px -6px rgba(0, 0, 0, .45);
+  }
+  /* Headings and big numbers that sit up off the glass */
+  .lumen-text-lift { text-shadow: var(--lumen-text-lift); }
+  /* Soft glow behind vivid data marks (rings, bars, status dots) */
+  .lumen-glow-blue { filter: drop-shadow(0 0 6px rgba(79, 163, 255, .6)); }
+  .lumen-glow-green { filter: drop-shadow(0 0 5px rgba(52, 210, 123, .55)); }
+  .lumen-glow-violet { filter: drop-shadow(0 0 6px rgba(125, 99, 255, .55)); }
+  .lumen-dot-green { background: var(--viz-green); box-shadow: 0 0 0 3px rgba(52, 210, 123, .18), 0 0 10px rgba(52, 210, 123, .85); }
+  .lumen-dot-amber { background: var(--viz-amber); box-shadow: 0 0 0 3px rgba(245, 184, 61, .18), 0 0 8px rgba(245, 184, 61, .8); }
+  /* Monochrome SVG icons that must follow the theme */
+  .lumen-icon { filter: var(--lumen-icon-filter); }
+  /* Wallpaper scrim (darkens the wallpaper in dark mode) */
+  .lumen-scrim { background: var(--lumen-wall-scrim); }
+
+  /* ── Shadows ── */
+  .shadow-glass { box-shadow: var(--lumen-spec), var(--lumen-lift); }
+  .shadow-window { box-shadow: var(--lumen-spec), var(--lumen-lift); }
+  .shadow-window-unfocused { box-shadow: var(--lumen-spec), 0 16px 40px -20px rgba(0, 0, 0, .35); }
+  /* EX8.18: desktop windows split the two: the drop shadow sits on its own
+     element so Chrome's blur layer stays the window's own box */
+  .shadow-window-drop { box-shadow: var(--lumen-lift); }
+  .shadow-window-drop-unfocused { box-shadow: 0 16px 40px -20px rgba(0, 0, 0, .35); }
+  .shadow-dock { box-shadow: inset 0 1px 0 var(--lumen-spec2), 0 24px 60px -24px rgba(0, 0, 0, .6); }
+}
+
+/* ── EX3-D.3: Widget entrance animations with stagger ── */
+@keyframes widgetEnter {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes tabSlideIn {
+  from { opacity: 0; transform: translateX(8px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+.animate-widget-enter {
+  animation: widgetEnter 0.25s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation-delay: calc(var(--stagger-index, 0) * 50ms);
+}
+
+.animate-tab-slide-in {
+  animation: tabSlideIn 0.2s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* Respect prefers-reduced-motion */
+@media (prefers-reduced-motion: reduce) {
+  .animate-widget-enter,
+  .animate-tab-slide-in,
+  .animate-contextMenuIn,
+  .animate-dialogIn,
+  .animate-slideUpIn,
+  .animate-scaleIn,
+  .animate-panelIn,
+  .animate-panelDown,
+  .animate-toastIn,
+  .animate-windowOpen,
+  .animate-windowClose {
+    animation: none !important;
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* ── Animations ── */
+/* EX8.1: menus and popovers open with lu-pop */
+@keyframes lu-pop {
+  from { opacity: 0; transform: scale(.97) translateY(-2px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* Shell panels (launcher, quick settings) rise from the dock */
+@keyframes lu-panel-down {
+  from { opacity: 0; transform: translateY(-10px) scale(.98); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes lu-panel {
+  from { opacity: 0; transform: translateY(10px) scale(.98); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes lu-toast {
+  from { opacity: 0; transform: translateX(28px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes dialogIn {
+  from { opacity: 0; transform: scale(0.95); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+@keyframes slideUpIn {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+/* EX8.10: HomeHub overlay fade + canvas rise (HomeHub.dc.html) */
+@keyframes hub-in { from { opacity: 0 } to { opacity: 1 } }
+@keyframes hub-rise { from { opacity: 0; transform: translateY(14px) scale(.985) } to { opacity: 1; transform: none } }
+
+@keyframes dockBounce {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-6px); }
+}
+
+@keyframes scaleIn {
+  from { opacity: 0; transform: scale(0.92); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+@keyframes windowOpen {
+  from { opacity: 0; transform: scale(0.92); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+@keyframes windowClose {
+  from { opacity: 1; transform: scale(1); }
+  to { opacity: 0; transform: scale(0.92); }
+}
+
+.animate-contextMenuIn {
+  animation: lu-pop .12s ease-out forwards;
+  transform-origin: var(--radix-context-menu-content-transform-origin, var(--radix-dropdown-menu-content-transform-origin, top left));
+}
+
+.animate-panelIn {
+  animation: lu-panel .18s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* EX8.11: panels hanging from the top menu bar drop in from above */
+.animate-panelDown {
+  animation: lu-panel-down .18s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-toastIn {
+  animation: lu-toast .22s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-dialogIn {
+  animation: dialogIn 0.18s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-slideUpIn {
+  animation: slideUpIn 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-fadeIn {
+  animation: fadeIn 0.15s ease-out forwards;
+}
+
+.animate-scaleIn {
+  animation: scaleIn 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* EX8.18: no `forwards` — the last frame is the resting style anyway, and a
+   filling animation kept every window on an "active" opacity + transform
+   compositor animation for as long as it stayed open */
+.animate-windowOpen {
+  animation: windowOpen 0.15s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.animate-windowClose {
+  animation: windowClose 0.12s cubic-bezier(0.4, 0, 1, 1) forwards;
+}
+
+@keyframes shake {
+  0%, 100% { transform: translateX(0); }
+  10%, 30%, 50%, 70%, 90% { transform: translateX(-4px); }
+  20%, 40%, 60%, 80% { transform: translateX(4px); }
+}
+
+.animate-shake {
+  animation: shake 0.5s ease-in-out;
+}
+
+/* ── Scrollbar polish ── */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--lumen-fill2);
+  border-radius: 100px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(var(--lumen-ink), .24);
+}
+
+/* Scrollbar shows only while the pointer is over the area (or focus is in it) —
+   sidebars use it so an idle nav list has no bar down its edge. Chromium does not
+   repaint ::-webkit-scrollbar-thumb on the scroller's :hover, but it does when an
+   inherited colour changes: the thumb paints the scroller's border-color as a wide
+   inset border (the scroller has no border of its own, so nothing else shows). */
+.scrollbar-on-hover {
+  border-color: transparent;
+  transition: border-color .2s ease;
+}
+.scrollbar-on-hover:hover,
+.scrollbar-on-hover:focus-within {
+  border-color: var(--lumen-fill2);
+}
+.scrollbar-on-hover::-webkit-scrollbar-thumb {
+  background: transparent;
+  border-color: inherit;
+  border-right-style: inset;
+  border-right-width: calc(100vw + 100vh);
+}

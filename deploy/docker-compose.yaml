@@ -2,6 +2,9 @@ services:
   backend:
     image: devops-tools-backend:latest
     restart: unless-stopped
+    environment:
+      FIERFLY_URL: http://127.0.0.1:3002
+      FIERFLY_TOKEN_FILE: /data/fierfly/api-token
     expose:
       - '8000'
     volumes:

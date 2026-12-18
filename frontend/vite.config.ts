@@ -3,6 +3,7 @@ import vue from '@vitejs/plugin-vue';
 import { resolve } from 'path';
 import { fileURLToPath, URL } from 'node:url';
 import { existsSync, readFileSync } from 'node:fs';
+import { desktopWorkspace } from './scripts/desktop-vite.mjs';
 
 const localConfigPath = resolve(__dirname, '../config/local.app.conf');
 
@@ -27,7 +28,7 @@ const apiTarget = localConfig.VITE_API_TARGET || 'http://127.0.0.1:8001';
 const wsTarget = localConfig.VITE_WS_TARGET || 'ws://127.0.0.1:8001';
 
 export default defineConfig({
-  plugins: [vue()],
+  plugins: [vue(), desktopWorkspace()],
   test: {
     include: ['src/**/*.test.ts'],
   },
@@ -43,6 +44,7 @@ export default defineConfig({
     host: frontendHost,
     port: frontendPort,
     proxy: {
+      '/api/fierfly': { target: apiTarget, changeOrigin: false },
       '/api': apiTarget,
       '/media': apiTarget,
       '/ws': {

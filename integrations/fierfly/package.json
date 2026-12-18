@@ -1,0 +1,36 @@
+{
+  "name": "fierfly",
+  "private": true,
+  "license": "MIT",
+  "workspaces": [
+    "server",
+    "client",
+    "shared"
+  ],
+  "scripts": {
+    "dev": "concurrently --kill-others --kill-signal SIGKILL -n server,client -c blue,green \"npm run dev:server\" \"npm run dev:client\"",
+    "dev:debug": "concurrently --kill-others --kill-signal SIGKILL -n server,client -c blue,green \"npm run dev:debug --workspace=server\" \"npm run dev:client\"",
+    "dev:server": "npm run captain:start",
+    "dev:client": "npm run dev --workspace=client",
+    "build": "npm run build --workspace=server && npm run build --workspace=client",
+    "test:prod": "npm run build --workspace=client && cd electron && npm run test:prod",
+    "build:dist:mac": "npm run build --workspace=client && cd electron && npm install && npm run build:server && npm run build:mac",
+    "build:dist:win": "npm run build --workspace=client && cd electron && npm install && npm run build:server && npm run build:win",
+    "build:dist:linux": "npm run build --workspace=client && cd electron && npm install && npm run build:server && npm run build:linux",
+    "test": "npm run test:server && npm run test:client",
+    "test:server": "npm test --workspace=server",
+    "test:client": "npm test --workspace=client",
+    "test:all": "npm run test:server && npm run test:client",
+    "bench:agents": "npm run bench:agents --workspace=server --",
+    "captain:start": "tsx server/src/captain/main.ts",
+    "captain:build": "npm run build --workspace=shared && npm run build --workspace=client"
+  },
+  "devDependencies": {
+    "concurrently": "^9.0.0",
+    "typescript": "^5.6.0"
+  },
+  "overrides": {
+    "dompurify": "^3.4.17"
+  },
+  "version": "0.3.4"
+}

@@ -23,7 +23,6 @@ from .api.files import (
     terminal_file_transfer,
 )
 from .api.monitoring import terminal_monitor
-from .api.desktop import terminal_processes, terminal_process_terminate, terminal_services, terminal_service_action, terminal_desktop_files, terminal_desktop_system
 from .api.containers import terminal_containers, terminal_container_action, terminal_container_logs, terminal_images, terminal_networks, terminal_volumes
 from .api.recordings import terminal_rdp_recording, terminal_session_recording
 from .api.file_audits import terminal_file_audits
@@ -40,8 +39,6 @@ from .api.sessions import (
 )
 
 __all__ = [
-    "terminal_desktop_files",
-    "terminal_desktop_system",
     "next_quick_command_sort_order",
     "parse_audit_datetime",
     "parse_positive_int",
@@ -68,10 +65,6 @@ __all__ = [
     "terminal_file_audits",
     "terminal_login_required",
     "terminal_monitor",
-    "terminal_processes",
-    "terminal_process_terminate",
-    "terminal_services",
-    "terminal_service_action",
     "terminal_containers",
     "terminal_container_action",
     "terminal_container_logs",

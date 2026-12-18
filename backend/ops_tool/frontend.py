@@ -29,6 +29,15 @@ def frontend_host_desktop(_request):
 
 
 @require_GET
+def frontend_fierfly(_request, path='index.html'):
+    root = (Path(settings.FRONTEND_DIST_DIR) / 'fierfly').resolve()
+    target = (root / path).resolve()
+    if not target.is_relative_to(root) or not target.is_file():
+        raise Http404('Fierfly build output was not found.')
+    return FileResponse(target.open('rb'), content_type=guess_type(target.name)[0] or 'application/octet-stream')
+
+
+@require_GET
 def frontend_asset(_request, path: str):
     return serve_frontend_file(path)
 

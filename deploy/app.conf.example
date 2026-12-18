@@ -1,5 +1,9 @@
 # 复制为 app.conf；文件值优先于环境变量。布尔值用 0/1，列表用逗号分隔。
 # 基础与站点
+# 内置桌面引擎由后端自动管理，无需单独启动/发布服务
+# FIERFLY_AUTOSTART=1
+# FIERFLY_URL=http://127.0.0.1:3002
+# FIERFLY_TOKEN_FILE=/data/fierfly/api-token
 DJANGO_SECRET_KEY=REPLACE_WITH_A_LONG_RANDOM_SECRET
 DJANGO_DEBUG=0
 DJANGO_ALLOWED_HOSTS=localhost,127.0.0.1

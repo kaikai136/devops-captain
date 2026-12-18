@@ -43,3 +43,14 @@ pnpm-debug.log*
 Thumbs.db
 .idea/
 .vscode/
+
+# Fierfly generated TypeScript metadata
+*.tsbuildinfo
+integrations/fierfly/shared/*.js
+integrations/fierfly/shared/*.js.map
+integrations/fierfly/shared/*.d.ts
+integrations/fierfly/shared/*.d.ts.map
+integrations/fierfly/shared/schemas/*.js
+integrations/fierfly/shared/schemas/*.js.map
+integrations/fierfly/shared/schemas/*.d.ts
+integrations/fierfly/shared/schemas/*.d.ts.map

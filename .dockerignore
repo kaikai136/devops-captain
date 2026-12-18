@@ -29,3 +29,8 @@ media/
 .vscode/
 Thumbs.db
 .DS_Store
+
+**/node_modules/
+**/dist/
+**/.vite/
+backend/data/

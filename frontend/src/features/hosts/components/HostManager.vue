@@ -161,7 +161,7 @@ const selectedDetail = computed(() => detailHosts.value.find((host) => host.id =
 
 function openDesktop(host: ManagedHost) {
   if (!canUsePageAction('hosts', 'terminal')) return;
-  try { openHostDesktop(host.id); }
+  try { openHostDesktop(host.id, host.os); }
   catch (error) { showToast('主机桌面', (error as Error).message); }
 }
 

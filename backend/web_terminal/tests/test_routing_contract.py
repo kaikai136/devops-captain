@@ -5,15 +5,10 @@ from django.test import SimpleTestCase
 from web_terminal import routing, urls, views
 from web_terminal.consumers import RdpTerminalConsumer, TerminalConsumer
 from database_management.consumers import DatabaseTransferConsumer
+from web_terminal.consumers.fierfly import FierflyConsumer
 
 
 EXPECTED_HTTP_ROUTES = [
-    ('web-terminal/hosts/<int:host_id>/desktop/system/', None, 'terminal_desktop_system', 'view'),
-    ('web-terminal/hosts/<int:host_id>/desktop/files/', None, 'terminal_desktop_files', 'view'),
-    ("web-terminal/hosts/<int:host_id>/processes/", None, "terminal_processes", "view"),
-    ("web-terminal/hosts/<int:host_id>/processes/terminate/", None, "terminal_process_terminate", "view"),
-    ("web-terminal/hosts/<int:host_id>/services/", None, "terminal_services", "view"),
-    ("web-terminal/hosts/<int:host_id>/services/action/", None, "terminal_service_action", "view"),
     ("web-terminal/hosts/<int:host_id>/images/", None, "terminal_images", "view"),
     ("web-terminal/hosts/<int:host_id>/networks/", None, "terminal_networks", "view"),
     ("web-terminal/hosts/<int:host_id>/volumes/", None, "terminal_volumes", "view"),
@@ -159,6 +154,7 @@ EXPECTED_HTTP_ROUTES = [
 ]
 
 EXPECTED_WEBSOCKET_ROUTES = [
+    ('ws/fierfly/<path:path>', None, 'FierflyConsumer', FierflyConsumer),
     (
         "ws/web-terminal/rdp/<int:host_id>/",
         None,
@@ -176,9 +172,9 @@ EXPECTED_WEBSOCKET_ROUTES = [
 
 
 def concrete_route(route):
-    samples = {"int": "1", "uuid": "00000000-0000-0000-0000-000000000001"}
+    samples = {"int": "1", "uuid": "00000000-0000-0000-0000-000000000001", "path": "terminal/u1-h1"}
     return re.sub(
-        r"<(?P<converter>int|uuid):[^>]+>",
+        r"<(?P<converter>int|uuid|path):[^>]+>",
         lambda match: samples[match.group("converter")],
         route,
     )
