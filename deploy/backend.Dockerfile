@@ -1,4 +1,4 @@
-FROM node:22-bookworm-slim AS desktop-engine
+FROM docker.m.daocloud.io/library/node:22-bookworm-slim AS desktop-engine
 WORKDIR /engine
 COPY integrations/fierfly/package*.json ./
 COPY integrations/fierfly/server/package.json ./server/package.json

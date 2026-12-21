@@ -5,7 +5,7 @@ RUN npm ci
 COPY frontend/ ./
 RUN npm run build:platform
 
-FROM node:22-alpine AS fierfly-build
+FROM docker.m.daocloud.io/library/node:22-alpine AS fierfly-build
 WORKDIR /src
 COPY integrations/fierfly/package*.json ./
 COPY integrations/fierfly/client/package.json ./client/package.json
