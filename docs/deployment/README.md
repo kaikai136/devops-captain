@@ -11,12 +11,13 @@ deploy/
 ├── backend.Dockerfile        # API 和 Worker 共用镜像
 ├── backend-entrypoint.sh     # 校验配置、迁移、收集静态文件和启动
 ├── frontend.Dockerfile       # Vue 和 Django 静态文件构建 + Nginx
-├── nginx.conf                # Compose 的代理配置
-├── docker-compose.yaml       # 默认 Caddy 内网自签名 HTTPS
-├── docker-compose.https.yaml # 可选：切换为公网 ACME 证书
-├── Caddyfile.internal        # 内网/IP 本地 CA 与反向代理配置
-├── Caddyfile                 # 公网 ACME 域名与反向代理配置
-├── https.env.example         # 访问 IP/域名和可选 ACME 联系邮箱
+├── docker-deploy/            # Docker Compose 部署文件
+│   ├── docker-compose.yaml       # 默认 Caddy 内网自签名 HTTPS
+│   ├── docker-compose.https.yaml # 可选公网 ACME 覆盖配置
+│   ├── nginx.conf                # 前端代理配置
+│   ├── Caddyfile.internal        # 内网 HTTPS 入口
+│   ├── Caddyfile                 # 公网 ACME 入口
+│   └── https.env.example         # HTTPS 配置模板
 └── k8s/                      # app/web、Redis、Service 和可选 Ingress
     ├── install-cert-manager.sh
     ├── 04-project-ingress.acme.yaml
@@ -27,12 +28,14 @@ deploy/
 
 ## Docker Compose
 
+已有部署切换到 `deploy/docker-deploy/` 下的 Compose 清单后，可直接运行 `up -d`。仍从 `deploy/` 读取 `app.conf`、`redis.conf`、`https.env` 和 `data/`，默认 Compose 项目名沿用 `deploy`，因此会继续使用原来的证书卷。已有部署通过 `-p` 或 `COMPOSE_PROJECT_NAME` 指定了项目名时，沿用原值。
+
 复制配置：
 
 ```bash
 cp deploy/app.conf.example deploy/app.conf
 cp deploy/redis.conf.example deploy/redis.conf
-cp deploy/https.env.example deploy/https.env
+cp deploy/docker-deploy/https.env.example deploy/https.env
 python -c 'import secrets; print(secrets.token_urlsafe(64))'
 ```
 
@@ -70,8 +73,8 @@ python -c 'import secrets; print(secrets.token_urlsafe(64))'
 ```bash
 docker build -f deploy/backend.Dockerfile -t devops-tools-backend:latest .
 docker build -f deploy/frontend.Dockerfile -t devops-tools-frontend:latest .
-docker compose --env-file deploy/https.env -f deploy/docker-compose.yaml up -d
-docker compose --env-file deploy/https.env -f deploy/docker-compose.yaml ps
+docker compose --env-file deploy/https.env -f deploy/docker-deploy/docker-compose.yaml up -d
+docker compose --env-file deploy/https.env -f deploy/docker-deploy/docker-compose.yaml ps
 # 首次部署尚未信任本地 CA 时，仅用于连通性检查
 curl -fk https://你的内网IP/api/health/
 ```
@@ -88,12 +91,12 @@ curl -fk https://你的内网IP/api/health/
 创建管理员、检查日志和停止服务：
 
 ```bash
-docker compose --env-file deploy/https.env -f deploy/docker-compose.yaml exec backend python manage.py createsuperuser
-docker compose --env-file deploy/https.env -f deploy/docker-compose.yaml logs --tail=100 backend transfer-worker frontend caddy
-docker compose --env-file deploy/https.env -f deploy/docker-compose.yaml down
+docker compose --env-file deploy/https.env -f deploy/docker-deploy/docker-compose.yaml exec backend python manage.py createsuperuser
+docker compose --env-file deploy/https.env -f deploy/docker-deploy/docker-compose.yaml logs --tail=100 backend transfer-worker frontend caddy
+docker compose --env-file deploy/https.env -f deploy/docker-deploy/docker-compose.yaml down
 ```
 
-应用配置修改后用 `docker compose --env-file deploy/https.env -f deploy/docker-compose.yaml restart backend transfer-worker` 重启；`DOMAIN` 变更后执行同样前缀的 `up -d` 重建 Caddy。Nginx 代理 API、admin、媒体和 WebSocket，提供静态文件；允许大文件上传。新配置默认启用代理 SSL 信任和 Secure Cookie，已有部署的私有 `app.conf` 也需将 `DJANGO_TRUST_PROXY_SSL_HEADER`、`DJANGO_SESSION_COOKIE_SECURE`、`DJANGO_CSRF_COOKIE_SECURE` 设置为 `1`，并更新允许的主机及 HTTPS 来源。`DJANGO_SECURE_SSL_REDIRECT` 保持 `0`，由入口执行跳转，避免影响内部 HTTP 健康检查。
+应用配置修改后用 `docker compose --env-file deploy/https.env -f deploy/docker-deploy/docker-compose.yaml restart backend transfer-worker` 重启；`DOMAIN` 变更后执行同样前缀的 `up -d` 重建 Caddy。Nginx 代理 API、admin、媒体和 WebSocket，提供静态文件；允许大文件上传。新配置默认启用代理 SSL 信任和 Secure Cookie，已有部署的私有 `app.conf` 也需将 `DJANGO_TRUST_PROXY_SSL_HEADER`、`DJANGO_SESSION_COOKIE_SECURE`、`DJANGO_CSRF_COOKIE_SECURE` 设置为 `1`，并更新允许的主机及 HTTPS 来源。`DJANGO_SECURE_SSL_REDIRECT` 保持 `0`，由入口执行跳转，避免影响内部 HTTP 健康检查。
 
 ### 默认内网/IP 自签名证书
 
@@ -102,7 +105,7 @@ docker compose --env-file deploy/https.env -f deploy/docker-compose.yaml down
 浏览器首次访问会提示不受信任。导出**根证书**并导入访问端系统/浏览器的受信任根证书库（不要导出或分发私钥）：
 
 ```bash
-docker compose --env-file deploy/https.env -f deploy/docker-compose.yaml cp \
+docker compose --env-file deploy/https.env -f deploy/docker-deploy/docker-compose.yaml cp \
   caddy:/data/caddy/pki/authorities/local/root.crt ./devops-root.crt
 curl --cacert ./devops-root.crt https://localhost/api/health/  # 默认配置，在部署机执行
 ```
@@ -131,9 +134,9 @@ curl --cacert ./devops-root.crt https://localhost/api/health/  # 默认配置，
 
 ```bash
 docker compose --env-file deploy/https.env \
-  -f deploy/docker-compose.yaml -f deploy/docker-compose.https.yaml up -d
+  -f deploy/docker-deploy/docker-compose.yaml -f deploy/docker-deploy/docker-compose.https.yaml up -d
 docker compose --env-file deploy/https.env \
-  -f deploy/docker-compose.yaml -f deploy/docker-compose.https.yaml logs -f caddy
+  -f deploy/docker-deploy/docker-compose.yaml -f deploy/docker-deploy/docker-compose.https.yaml logs -f caddy
 ```
 
 Caddy 会自动处理 HTTP 到 HTTPS 的跳转、证书签发和续期，无需单独运行 Certbot。不要删除 `caddy_data` 卷，否则会丢失 ACME 账户和已签发证书；域名或邮箱变更后重新执行 `up -d` 即可。若要切回内网自签名模式，只使用基础 `docker-compose.yaml`（保留 `--env-file deploy/https.env`）执行 `up -d`。
@@ -154,33 +157,11 @@ sh publish-images.sh v1.0.0 --keep-images
 
 ## Kubernetes
 
-采用 fileHub 的独立 app/web Deployment 与 hostPath 挂载方式。app Pod 包含 API、Worker 和 guacd；web Pod 包含 Nginx 和 Caddy，通过 Service 访问 API；Redis 独立 Deployment，开启 AOF。Caddy 默认使用本地 CA，为内网 IP/域名自动签发并续期证书，无需安装 cert-manager。
+从构建与推送镜像到创建 PVC、启动 Deployment 和通过 NodePort 访问的完整步骤，见 [Kubernetes 部署指南](ip-https.md#3-kubernetes-部署)。
 
-部署前修改：
+app Pod 运行 API、Worker 和 guacd，web Pod 运行 Nginx 和 Caddy。应用和 Redis 在 `cockpit` 命名空间共用 `devops-tools-runtime-pvc`，对应的 PVC 样例需按集群存储配置修改。Caddy 证书和 CA 保存在 web 节点的 `/data/middleware/devops-tools/caddy`，应和 PVC 数据分别备份。
 
-1. `deployment-app.yaml`、`deployment-web.yaml` 的 `REPLACE_WITH_NODE_NAME` 必须填写同一个节点的 `kubernetes.io/hostname` 标签值，以共享静态文件。`redis.yaml` 的 `REPLACE_WITH_REDIS_NODE_NAME` 单独指定 Redis 固定节点，可以与 app/web 不同。Redis 通过 ClusterIP Service 访问，应用连接地址不需要改为节点 IP。hostPath 数据属于指定节点，切换节点前必须迁移数据。
-2. 所有前后端镜像改成已发布的固定版本。应用保持单副本和 Recreate，避免 SQLite 多实例写入。
-3. 复制 `app-config.secret.example` 为 `app-config.local.yaml`，按环境修改域名和数据库配置。样例内置仅用于首次启动的演示密钥，生产环境必须替换为稳定的随机密钥；已有加密凭据时必须沿用原密钥。Kubernetes 使用 `GUACD_HOST=127.0.0.1`。私有文件已忽略，不提交。
-4. 默认保留 `HTTPS_HOST=localhost` 自动生成通用证书。需要名称校验时将其改为实际访问的 IP 或域名。同时修改私有 `app.conf` 的 `DJANGO_ALLOWED_HOSTS`、`DJANGO_CSRF_TRUSTED_ORIGINS`，非标准 HTTPS 端口必须写入来源。新模板默认启用 Secure Cookie；已有部署需同步启用。web 的节点选择器必须固定到保存本地 CA 的节点。
-
-```bash
-cp deploy/k8s/app-config.secret.example deploy/k8s/app-config.local.yaml
-# 编辑上述配置与 Deployment 后执行
-kubectl apply -f deploy/k8s/namespace.yaml
-kubectl apply -f deploy/k8s/app-config.local.yaml
-kubectl apply -f deploy/k8s/configmap.yaml
-kubectl apply -f deploy/k8s/service.yaml
-kubectl apply -f deploy/k8s/redis.yaml
-kubectl apply -f deploy/k8s/deployment-app.yaml
-kubectl apply -f deploy/k8s/deployment-web.yaml
-kubectl -n cockpit rollout status deployment/devops-tools-app
-kubectl -n cockpit rollout status deployment/devops-tools-web
-kubectl -n cockpit port-forward service/devops-tools-web 8443:443
-```
-
-保留默认访问名称时，可通过 `https://localhost:8443` 访问。Service 默认 ClusterIP，提供 `443`（Caddy 内网 HTTPS）和 `80`（Nginx，保留给终止 TLS 的 Ingress）。内网远程访问可将 web Service 改为 NodePort/LoadBalancer 并暴露 `443`；使用 NodePort 时通过 `https://节点IP:实际nodePort` 访问，将带端口的 HTTPS 地址加入 Django 可信来源。Kubernetes 的内部 HTTP 入口不做跳转，避免与既有 Ingress TLS 终止配置形成重定向循环；客户端应使用 HTTPS 端口。
-
-数据目录为节点上的 `/data/middleware/devops-tools/{data,static,redis}`，web 的 CA 和证书额外保存在 `/data/middleware/devops-tools/caddy`，必须一起备份。重建 Pod 会复用证书；换节点前必须迁移该目录。项目的 Kubernetes 资源使用 `cockpit` namespace。
+内网 HTTPS 可通过 `kubectl -n cockpit port-forward service/devops-tools-web 8443:443` 验证，保持转发运行时在另一个终端访问 `https://localhost:8443`。默认 ClusterIP Service 同时提供 `80`，供终止 TLS 的 Ingress 转发。
 
 导出根证书，导入访问端系统/浏览器的受信任根证书库后验证（只导出证书，不分发私钥）：
 
@@ -222,7 +203,7 @@ cert-manager 会将签发结果写入 Ingress 引用的 `devops-tools-tls` Secre
 ```bash
 python -m pip install PyYAML
 # caddy 不在 PATH 时，设置 CADDY_BIN=/path/to/caddy
-python -m unittest discover -s deploy/tests -v
+python -m unittest discover -s deploy/docker-deploy/tests -v
 ```
 
 停止 API、Worker 和 Redis 后备份运行配置及全部数据目录；外部 MySQL 单独备份。更新镜像后重新启动，backend 会执行迁移。回滚代码不会回滚数据库，恢复时需要匹配的数据库、文件和配置备份。

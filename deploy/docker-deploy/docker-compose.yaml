@@ -1,3 +1,5 @@
+name: deploy
+
 services:
   backend:
     image: devops-tools-backend:latest
@@ -8,9 +10,9 @@ services:
     expose:
       - '8000'
     volumes:
-      - ./app.conf:/etc/devops-tools/app.conf:ro
-      - ./redis.conf:/etc/devops-tools/redis.conf:ro
-      - ./data/devops_data:/data
+      - ../app.conf:/etc/devops-tools/app.conf:ro
+      - ../redis.conf:/etc/devops-tools/redis.conf:ro
+      - ../data/devops_data:/data
     depends_on:
       redis:
         condition: service_healthy
@@ -56,9 +58,9 @@ services:
     command:
       - transfer-worker
     volumes:
-      - ./app.conf:/etc/devops-tools/app.conf:ro
-      - ./redis.conf:/etc/devops-tools/redis.conf:ro
-      - ./data/devops_data:/data
+      - ../app.conf:/etc/devops-tools/app.conf:ro
+      - ../redis.conf:/etc/devops-tools/redis.conf:ro
+      - ../data/devops_data:/data
     depends_on:
       backend:
         condition: service_healthy
@@ -70,7 +72,7 @@ services:
       - --appendonly
       - 'yes'
     volumes:
-      - ./data/redis:/data
+      - ../data/redis:/data
     healthcheck:
       test:
         - CMD

@@ -21,6 +21,16 @@ docker version
 
 ## 2. Docker Compose 部署
 
+| 路径 | 用途 |
+| --- | --- |
+| `deploy/docker-deploy/` | Compose 清单、Caddy 和 Nginx 配置，以及 `https.env.example` 模板 |
+| `deploy/app.conf`、`deploy/redis.conf`、`deploy/https.env` | 从模板复制后编辑的运行配置 |
+| `deploy/backend.Dockerfile`、`deploy/frontend.Dockerfile` | 镜像构建入口，构建上下文为仓库根目录 |
+| `deploy/data/devops_data/`、`deploy/data/redis/` | 应用和 Redis 的持久化数据 |
+| `deploy_caddy_data` | 默认 Compose 项目 `deploy` 使用的证书卷 |
+
+已有 Compose 部署可直接按 [切换到新目录](#25-切换到新目录) 操作。
+
 ### 2.1 配置 Django 和 HTTPS
 
 首次安装时执行：
@@ -28,7 +38,7 @@ docker version
 ```bash
 cp deploy/app.conf.example deploy/app.conf
 cp deploy/redis.conf.example deploy/redis.conf
-cp deploy/https.env.example deploy/https.env
+cp deploy/docker-deploy/https.env.example deploy/https.env
 python3 -c 'import secrets; print(secrets.token_urlsafe(64))'
 ```
 
@@ -62,15 +72,15 @@ docker build -f deploy/backend.Dockerfile -t devops-tools-backend:latest .
 docker build -f deploy/frontend.Dockerfile -t devops-tools-frontend:latest .
 docker image ls devops-tools-backend
 docker image ls devops-tools-frontend
-docker compose --env-file deploy/https.env -f deploy/docker-compose.yaml config --quiet
-docker compose --env-file deploy/https.env -f deploy/docker-compose.yaml up -d
-docker compose --env-file deploy/https.env -f deploy/docker-compose.yaml ps
+docker compose --env-file deploy/https.env -f deploy/docker-deploy/docker-compose.yaml config --quiet
+docker compose --env-file deploy/https.env -f deploy/docker-deploy/docker-compose.yaml up -d
+docker compose --env-file deploy/https.env -f deploy/docker-deploy/docker-compose.yaml ps
 ```
 
 启动时后端会执行数据库迁移，随后运行 API。Redis、guacd 和 Worker 随 Compose 启动。等 `backend` 显示 `healthy` 后，如需创建 Django 管理员，执行：
 
 ```bash
-docker compose --env-file deploy/https.env -f deploy/docker-compose.yaml exec backend python manage.py createsuperuser
+docker compose --env-file deploy/https.env -f deploy/docker-deploy/docker-compose.yaml exec backend python manage.py createsuperuser
 ```
 
 ### 2.3 检查访问
@@ -90,13 +100,25 @@ curl -fk https://192.168.1.100/api/health/
 修改已有部署的 `app.conf` 后，重启 API 和 Worker。
 
 ```bash
-docker compose --env-file deploy/https.env -f deploy/docker-compose.yaml restart backend transfer-worker
-docker compose --env-file deploy/https.env -f deploy/docker-compose.yaml logs --tail=100 backend transfer-worker frontend caddy
+docker compose --env-file deploy/https.env -f deploy/docker-deploy/docker-compose.yaml restart backend transfer-worker
+docker compose --env-file deploy/https.env -f deploy/docker-deploy/docker-compose.yaml logs --tail=100 backend transfer-worker frontend caddy
 ```
 
-备份 `deploy/app.conf`、`deploy/redis.conf`、`deploy/data/` 和 Compose 的 `caddy_data` 卷。Caddy 从该卷复用本地 CA，并自动续期站点证书。停止服务使用 `docker compose --env-file deploy/https.env -f deploy/docker-compose.yaml down`，避免加 `-v`，以保留证书卷。
+备份 `deploy/app.conf`、`deploy/redis.conf`、`deploy/data/` 和 Compose 的 `caddy_data` 卷。Caddy 从该卷复用本地 CA，并自动续期站点证书。停止服务使用 `docker compose --env-file deploy/https.env -f deploy/docker-deploy/docker-compose.yaml down`，避免加 `-v`，以保留证书卷。
 
 升级时先备份，切换到目标提交，重新执行 2.2 的两条构建命令和 `up -d`。启动后重新检查容器状态和 HTTPS 健康接口。保留原来的 `DJANGO_SECRET_KEY`，避免已有加密凭据无法读取。
+
+### 2.5 切换到新目录
+
+更新代码后，从仓库根目录用新的清单路径启动已有部署。继续使用原有的 `deploy/app.conf`、`deploy/redis.conf`、`deploy/https.env` 和 `deploy/data/`。沿用原有项目名会复用相同的证书卷。默认项目名为 `deploy`，此前使用 `-p` 或 `COMPOSE_PROJECT_NAME` 的部署继续指定原值。
+
+```bash
+docker compose --env-file deploy/https.env -f deploy/docker-deploy/docker-compose.yaml config --quiet
+docker compose --env-file deploy/https.env -f deploy/docker-deploy/docker-compose.yaml up -d
+docker compose --env-file deploy/https.env -f deploy/docker-deploy/docker-compose.yaml ps
+```
+
+已有公网 ACME 部署需继续加上 `-f deploy/docker-deploy/docker-compose.https.yaml`。切换后按 [检查访问](#23-检查访问) 验证原入口。
 
 ## 3. Kubernetes 部署
 

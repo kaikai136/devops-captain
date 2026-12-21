@@ -56,7 +56,7 @@ Docker 后端镜像已包含 Node 和桌面引擎。Compose 与 Kubernetes 已�
 ```powershell
 docker build -f deploy/backend.Dockerfile -t devops-tools-backend:latest .
 docker build -f deploy/frontend.Dockerfile -t devops-tools-frontend:latest .
-docker compose -f deploy/docker-compose.yaml up -d
+docker compose --env-file deploy/https.env -f deploy/docker-deploy/docker-compose.yaml up -d
 ```
 
 Kubernetes 按原方式更新前后端镜像标签即可。无需创建桌面专用 Service，也不需要发布 3002 端口。若旧配置曾指定 `FIERFLY_URL=http://fierfly:3002`，应删除该覆盖或改为默认 `http://127.0.0.1:3002`。

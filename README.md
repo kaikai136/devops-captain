@@ -85,7 +85,7 @@ django-vue/
     ├── k8s/                 # Kubernetes 部署清单
     ├── backend.Dockerfile   # Django/Daphne 镜像
     ├── frontend.Dockerfile  # Vue 构建与 Nginx 镜像
-    └── docker-compose.yaml  # 含默认自签名 HTTPS 的服务编排入口
+    └── docker-deploy/      # Compose 清单与 Caddy、Nginx 配置
 ```
 
 ## 本地开发
@@ -106,7 +106,7 @@ VITE_API_TARGET=http://127.0.0.1:8001
 VITE_WS_TARGET=ws://127.0.0.1:8001
 ```
 
-本地配置只放安全默认值。部署使用 `deploy/app.conf` 与 `deploy/redis.conf`，详见 [部署指南](deploy/README.md)。
+本地配置只放安全默认值。部署使用 `deploy/app.conf` 与 `deploy/redis.conf`，详见 [部署指南](docs/deployment/README.md)。
 
 ### 后端手动启动
 
@@ -182,17 +182,17 @@ http://localhost:5173
 
 部署目录已按 fileHub 的独立后端/前端镜像模式重建，旧单体 Dockerfile 和旧部署脚本已移除。
 
-完整的启动、配置、数据迁移及 Kubernetes 说明见 [deploy/README.md](deploy/README.md)。
+从克隆代码到镜像构建和启动的步骤见 [内网 IP 部署指南](docs/deployment/ip-https.md)。公网 HTTPS 和数据迁移见 [部署配置参考](docs/deployment/README.md)。
 
 ```bash
 cp deploy/app.conf.example deploy/app.conf
 cp deploy/redis.conf.example deploy/redis.conf
-cp deploy/https.env.example deploy/https.env
+cp deploy/docker-deploy/https.env.example deploy/https.env
 # 默认自动签发通用证书。app.conf 中允许实际访问的 IP 和 HTTPS 来源。
 # 按部署指南填写密钥及站点配置后构建启动
 docker build -f deploy/backend.Dockerfile -t devops-tools-backend:latest .
 docker build -f deploy/frontend.Dockerfile -t devops-tools-frontend:latest .
-docker compose --env-file deploy/https.env -f deploy/docker-compose.yaml up -d
+docker compose --env-file deploy/https.env -f deploy/docker-deploy/docker-compose.yaml up -d
 ```
 
 默认直接访问 `https://机器IP`。Compose 与 Kubernetes 在首次启动时自动生成本部署的通用证书，持久化并自动续期。默认名称为 localhost，IP 访问时浏览器会提示地址不匹配。详见部署指南。

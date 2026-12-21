@@ -21,6 +21,7 @@ data/
 deploy/data/
 deploy/app.conf
 deploy/redis.conf
+deploy/https.env
 deploy/k8s/*.local.yaml
 media/
 *.log

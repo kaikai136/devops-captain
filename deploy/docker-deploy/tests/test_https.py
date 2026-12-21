@@ -20,7 +20,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import yaml
 
 
-DEPLOY = Path(__file__).resolve().parents[1]
+COMPOSE_DIR = Path(__file__).resolve().parents[1]
+DEPLOY = COMPOSE_DIR.parent
 CADDY = os.environ.get("CADDY_BIN") or shutil.which("caddy")
 
 
@@ -56,7 +57,7 @@ class InternalHttpsTests(unittest.TestCase):
         self.check_compose("192.0.2.15")
 
     def check_compose(self, host):
-        self.check_deployment((DEPLOY / "Caddyfile.internal").read_text(encoding="utf-8"), host, redirects=True)
+        self.check_deployment((COMPOSE_DIR / "Caddyfile.internal").read_text(encoding="utf-8"), host, redirects=True)
 
     def test_kubernetes_certificate_proxy_and_restart(self):
         self.check_kubernetes("localhost")
