@@ -44,14 +44,7 @@ python3 -c 'import secrets; print(secrets.token_urlsafe(64))'
 
 在 `deploy/app.conf` 将 `DJANGO_SECRET_KEY` 替换为生成的随机值，并在升级时保留该值。修改下面的键，其余配置保留模板默认值。
 
-```ini
-DJANGO_ALLOWED_HOSTS=*
-DJANGO_CSRF_TRUSTED_ORIGINS=
-DJANGO_TRUST_PROXY_SSL_HEADER=1
-DJANGO_SECURE_SSL_REDIRECT=0
-DJANGO_SESSION_COOKIE_SECURE=1
-DJANGO_CSRF_COOKIE_SECURE=1
-```
+
 
 前端、API 和 WebSocket 使用相同的 HTTPS 入口。浏览器访问前端和 API 时协议、主机和端口一致，CSRF 可信来源留空即可，Django 仍会执行同源 CSRF 校验。`DJANGO_ALLOWED_HOSTS=*` 允许任意 Host，也会放宽项目当前的 WebSocket Origin 校验，因此请仅对受控内网开放这个入口。
 
@@ -67,9 +60,10 @@ ACME_EMAIL=
 从仓库根目录构建。Compose 使用下列两个镜像标签，`backend` 和 `transfer-worker` 共用后端镜像。前端镜像已经打包网页和 Django 静态文件。
 
 ```bash
-docker compose version
-docker build -f deploy/backend.Dockerfile -t devops-tools-backend:latest .
-docker build -f deploy/frontend.Dockerfile -t devops-tools-frontend:latest .
+docker buildx build   --platform linux/amd64   --provenance=false   --sbom=false   --output type=image,push=true,oci-mediatypes=false   -f deploy/backend.Dockerfile   -t registry.cn-beijing.aliyuncs.com/kaikai136/devops-tools-backend:latest   .
+
+docker buildx build   --platform linux/amd64   --provenance=false   --sbom=false   --output type=image,push=true,oci-mediatypes=false   -f deploy/frontend.Dockerfile   -t registry.cn-beijing.aliyuncs.com/kaikai136/devops-tools-frontend:latest  .
+
 docker image ls devops-tools-backend
 docker image ls devops-tools-frontend
 docker compose --env-file deploy/https.env -f deploy/docker-deploy/docker-compose.yaml config --quiet
@@ -155,9 +149,7 @@ printf '%s\n' "$IMAGE_REPO/devops-tools-backend:$IMAGE_TAG" "$IMAGE_REPO/devops-
 
 ```bash
 cp deploy/k8s/app-config.secret.example deploy/k8s/app-config.local.yaml
-cp deploy/k8s/pvc.yaml deploy/k8s/pvc.local.yaml
-cp deploy/k8s/deployment-app.yaml deploy/k8s/deployment-app.local.yaml
-cp deploy/k8s/deployment-web.yaml deploy/k8s/deployment-web.local.yaml
+
 python3 -c 'import secrets; print(secrets.token_urlsafe(64))'
 ```
 
@@ -173,28 +165,19 @@ python3 -c 'import secrets; print(secrets.token_urlsafe(64))'
 
 默认数据库文件位于 `/data/db.sqlite3`。使用共享存储时，确认存储支持 SQLite 所需的文件锁，并允许 Pod 写入。若集群管理员已经提供外部 MySQL，可在应用配置中设置 `DATABASE_ENGINE=mysql` 与对应的连接参数。运行文件和 Redis 仍依赖持久化存储。
 
-在 `app-config.local.yaml` 的 `stringData.app.conf: |` 内容内，用与其他配置项相同的缩进替换以下键。
 
-```ini
-DJANGO_ALLOWED_HOSTS=*
-DJANGO_CSRF_TRUSTED_ORIGINS=
-DJANGO_TRUST_PROXY_SSL_HEADER=1
-DJANGO_SECURE_SSL_REDIRECT=0
-DJANGO_SESSION_COOKIE_SECURE=1
-DJANGO_CSRF_COOKIE_SECURE=1
-```
 
 ### 3.3 创建资源并等待就绪
 
 ```bash
 kubectl apply -f deploy/k8s/namespace.yaml
-kubectl apply -f deploy/k8s/pvc.local.yaml
+kubectl apply -f deploy/k8s/pvc.yaml
 kubectl apply -f deploy/k8s/app-config.local.yaml
 kubectl apply -f deploy/k8s/configmap.yaml
 kubectl apply -f deploy/k8s/service.yaml
 kubectl apply -f deploy/k8s/redis.yaml
-kubectl apply -f deploy/k8s/deployment-app.local.yaml
-kubectl apply -f deploy/k8s/deployment-web.local.yaml
+kubectl apply -f deploy/k8s/deployment-app.yaml
+kubectl apply -f deploy/k8s/deployment-web.yaml
 
 kubectl -n cockpit get pvc,pods,svc -o wide
 kubectl -n cockpit rollout status deployment/devops-tools-redis --timeout=5m
