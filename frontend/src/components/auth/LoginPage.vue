@@ -17,20 +17,7 @@ const props = defineProps<{
   verifyTwoFactorSetupLogin: (code: string) => Promise<unknown>;
 }>();
 
-type LoginLayoutKey = 'koi' | 'glass';
-type LoginModeKey = 'light' | 'dark';
-
-interface LoginAppearance {
-  layout: LoginLayoutKey;
-  mode: LoginModeKey;
-}
-
 const APPEARANCE_KEY = 'ops-login-appearance';
-const defaultAppearance: LoginAppearance = { layout: 'koi', mode: 'light' };
-const layoutOptions: Array<{ key: LoginLayoutKey; title: string; subtitle: string }> = [
-  { key: 'koi', title: 'Koi UI', subtitle: '清透分层 + 科技插画' },
-  { key: 'glass', title: '动感玻璃', subtitle: '光斑动效与仪表盘装饰' },
-];
 
 const {
   account,
@@ -52,7 +39,7 @@ const {
   cancelTwoFactor,
 } = useLoginForm(props.login, props.verifyTwoFactorLogin, props.verifyTwoFactorSetupLogin);
 
-const appearance = ref<LoginAppearance>(readStoredAppearance());
+const effectiveDark = ref(readStoredDarkMode());
 const { isVisible: isWelcomeVisible, isExiting: isWelcomeExiting } = useLoginWelcomeSplash();
 const loginFormCard = ref<InstanceType<typeof LoginFormCard> | null>(null);
 const { isTyping, showPassword, passwordLength } = useLoginCharacterFormState({
@@ -60,53 +47,36 @@ const { isTyping, showPassword, passwordLength } = useLoginCharacterFormState({
   getPasswordInput: () => loginFormCard.value?.getPasswordInputElement() ?? null,
   getPasswordLength: () => password.value.length,
 });
-const effectiveDark = computed(() => appearance.value.mode === 'dark');
 const modeButtonIcon = computed(() => (effectiveDark.value ? 'sun' : 'moon'));
 const modeButtonLabel = computed(() => (effectiveDark.value ? '切换明亮模式' : '切换暗黑模式'));
 
-function readStoredAppearance(): LoginAppearance {
-  if (typeof window === 'undefined') return { ...defaultAppearance };
+function readStoredDarkMode(): boolean {
   try {
     const stored = window.localStorage.getItem(APPEARANCE_KEY);
-    return stored ? normalizeAppearance(JSON.parse(stored)) : { ...defaultAppearance };
+    return stored ? JSON.parse(stored)?.mode === 'dark' : false;
   } catch {
-    return { ...defaultAppearance };
+    return false;
   }
 }
 
-function normalizeAppearance(value: unknown): LoginAppearance {
-  const layoutKeys = new Set(layoutOptions.map((item) => item.key));
-  const raw = value && typeof value === 'object' ? (value as Record<string, unknown>) : {};
-  const layout = raw.layout === 'glass' || raw.layout === 'koi' ? raw.layout : defaultAppearance.layout;
-  return {
-    layout: layoutKeys.has(layout) ? layout : defaultAppearance.layout,
-    mode: raw.mode === 'dark' ? 'dark' : defaultAppearance.mode,
-  };
-}
-
-function toggleLayout() {
-  appearance.value.layout = appearance.value.layout === 'koi' ? 'glass' : 'koi';
-}
-
 function toggleMode() {
-  appearance.value.mode = effectiveDark.value ? 'light' : 'dark';
+  effectiveDark.value = !effectiveDark.value;
+  const mode = effectiveDark.value ? 'dark' : 'light';
+  try {
+    window.localStorage.setItem(APPEARANCE_KEY, JSON.stringify({ mode }));
+  } catch {
+    // The theme still works when browser storage is disabled.
+  }
 }
 
 watch(effectiveDark, (dark) => document.documentElement.classList.toggle('dark', dark), { immediate: true });
-watch(
-  appearance,
-  (value) => {
-    if (typeof window !== 'undefined') window.localStorage.setItem(APPEARANCE_KEY, JSON.stringify(value));
-  },
-  { deep: true },
-);
 </script>
 
 <template>
   <LoginWelcomeSplash v-if="isWelcomeVisible" :exiting="isWelcomeExiting" />
   <main
-    class="login-shell"
-    :class="[`login-layout-${appearance.layout}`, { 'login-dark': effectiveDark }]"
+    class="login-shell login-layout-glass"
+    :class="{ 'login-dark': effectiveDark }"
     :inert="isWelcomeVisible"
     :aria-hidden="isWelcomeVisible ? true : undefined"
   >
@@ -116,9 +86,6 @@ watch(
     </div>
 
     <nav class="login-toolbar" aria-label="登录页外观设置">
-      <el-button circle :class="{ active: appearance.layout === 'glass' }" title="切换登录页模式" aria-label="切换登录页模式" @click="toggleLayout">
-        <AppIcon name="dashboard" :size="18" />
-      </el-button>
       <el-button circle title="语言" aria-label="语言">
         <AppIcon name="globe" :size="18" />
       </el-button>
