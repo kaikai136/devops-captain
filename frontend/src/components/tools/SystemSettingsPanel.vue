@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue';
+import { computed, defineAsyncComponent, ref, watch } from 'vue';
 
 import { useAppContext } from '@app/context';
 import {
@@ -15,6 +15,7 @@ import { createDefaultTerminalSettings, normalizeTerminalSettings } from '../../
 import { buildUiThemePalette, normalizeHexColor, normalizeUiThemeConfig, uiThemePresetOptions } from '../../utils/uiTheme';
 import AppIcon from '@shared/components/AppIcon.vue';
 import TerminalDisplay from '../../features/terminal/components/TerminalDisplay.vue';
+import TerminalLayoutSettings from '../../features/terminal/components/TerminalLayoutSettings.vue';
 import '../../styles/tools/terminal-preferences.css';
 import WatermarkOverlay from '@shared/components/WatermarkOverlay.vue';
 import type { AuthSessionConfig, LogRetentionConfig, TerminalSettingsConfig } from '../../types';
@@ -38,6 +39,9 @@ const defaultLogRetention: LogRetentionConfig = {
 };
 
 const {
+  activeTool,
+  setActiveTool,
+  canAccessPage,
   siteIdentityDraft,
   dashboardHeroDraft,
   layoutFooterDraft,
@@ -84,6 +88,10 @@ const settingsTabs: Array<{ key: SettingsTabKey; label: string; title: string; s
   { key: 'terminal', label: '终端', title: '终端设置', subtitle: '保存后应用于新打开的 Web SSH 终端。', icon: 'terminal' },
 ];
 
+const ProfileCenter = defineAsyncComponent(() => import('./ProfileCenter.vue'));
+const canViewProfile = computed(() => canAccessPage('profile'));
+const canViewSettings = computed(() => canAccessPage('systemSettings') && canUseAnyPageAction('systemSettings', ['save', 'reset', 'refresh']));
+const showingProfile = computed(() => canViewProfile.value && (activeTool.value === 'profile' || !canViewSettings.value));
 const activeTab = ref<SettingsTabKey>('system');
 const previewExpanded = ref(false);
 watch(activeTab, () => { previewExpanded.value = false; });
@@ -107,6 +115,33 @@ const securityScanSaving = ref(false);
 const securityScanMessage = ref('');
 const terminalSettingsDraft = ref<TerminalSettingsConfig>(createDefaultTerminalSettings());
 const terminalTab = ref('显示');
+const terminalSections = [
+  { label: '显示', keywords: '配色 颜色 字体 字号 光标 行高 主题 布局 滚动 边距 行号 时间戳 回滚 滚屏 滚动条 换行 保留行数 兼容模式 Sixel' },
+  { label: '输入与剪贴板', keywords: '鼠标 选中 复制 多行 粘贴 确认' },
+  { label: '行为', keywords: '滚动 行数 列数' },
+  { label: '连接与保活', keywords: 'SSH 超时 重试 心跳 WebSocket 闲置' },
+  { label: '自动化', keywords: '读取 命令 启动 批量执行' },
+];
+const settingsQuery = ref('');
+const searchTerm = computed(() => settingsQuery.value.trim().toLowerCase());
+const matchesProfile = computed(() => canViewProfile.value && '个人中心 头像 资料 密码 邮箱 双重验证 2fa'.includes(searchTerm.value));
+const matchingTabs = computed(() => settingsTabs.filter(tab => canViewSettings.value &&
+  [tab.label, tab.title, tab.subtitle].some(text => text.toLowerCase().includes(searchTerm.value)),
+));
+const matchingSections = computed(() => canViewSettings.value && searchTerm.value ? terminalSections.filter(section =>
+  [section.label, section.keywords].some(text => text.toLowerCase().includes(searchTerm.value)),
+) : []);
+
+function openSettingsTab(key: SettingsTabKey) {
+  activeTab.value = key;
+  setActiveTool('systemSettings');
+}
+
+function openTerminalSection(label: string) {
+  openSettingsTab('terminal');
+  terminalTab.value = label;
+  settingsQuery.value = '';
+}
 const terminalSettingsSettingExists = ref(false);
 const terminalSettingsLoading = ref(false);
 const terminalSettingsSaving = ref(false);
@@ -472,7 +507,8 @@ async function saveTerminalSettingsSetting() {
       ? await updateSystemSetting(TERMINAL_SETTINGS_SETTING_KEY, payload)
       : await createSystemSetting(payload);
     terminalSettingsSettingExists.value = true;
-    if (!setting.value || typeof setting.value !== 'object' || !('preferences' in setting.value)) {
+    if (!setting.value || typeof setting.value !== 'object' || !('preferences' in setting.value)
+      || !setting.value.preferences || typeof setting.value.preferences !== 'object' || !('gutter' in setting.value.preferences)) {
       terminalSettingsMessage.value = '连接参数已保存。当前后端未保存终端偏好，请更新并重启后端后再次保存。';
       return;
     }
@@ -506,54 +542,58 @@ function toggleAllWatermarkPages() {
   watermarkDraft.value.pages = watermarkDraft.value.pages.length === allPageKeys.value.length ? [] : [...allPageKeys.value];
 }
 
-onMounted(() => {
+watch(canViewSettings, allowed => {
+  if (!allowed) return;
   void loadSystemSettings();
   void loadLogRetentionSetting();
   void loadSecurityScanSetting();
   void loadTerminalSettingsSetting();
-});
+}, { immediate: true });
 </script>
 
 <template>
   <section class="system-settings-page">
-    <template v-if="canUseAnyPageAction('systemSettings', ['save', 'reset', 'refresh'])">
-      <header class="system-settings-title">
-          <div>
-            <span class="system-settings-eyebrow">系统管理</span>
-            <h1>系统设置</h1>
-            <p>管理界面外观、仪表盘、安全策略与终端偏好。</p>
-          </div>
-          <div class="system-settings-actions">
-            <el-button v-if="canUsePageAction('systemSettings', 'refresh')" :loading="currentLoading" :disabled="currentBusy" @click="refreshCurrentTab">
-              <AppIcon name="refresh" :size="15" />刷新
-            </el-button>
-            <el-button v-if="canUsePageAction('systemSettings', 'reset')" :disabled="currentBusy || currentLoading" @click="resetCurrentTab">
-              <AppIcon name="reset" :size="15" />还原
-            </el-button>
-            <el-button v-if="canSave" type="primary" :loading="currentBusy" :disabled="currentLoading" @click="saveCurrentTab">
-              {{ currentBusy ? '保存中...' : '保存当前' }}
-            </el-button>
-          </div>
-        </header>
-
+    <template v-if="canViewSettings || canViewProfile">
       <article class="system-settings-main">
+        <aside class="settings-sidebar">
+          <h1>设置</h1>
+          <el-input v-model="settingsQuery" placeholder="搜索设置" aria-label="搜索设置" clearable>
+            <template #prefix><AppIcon name="search" :size="16" /></template>
+          </el-input>
         <nav class="system-settings-tabs" aria-label="系统设置分类">
+          <el-button v-if="matchesProfile" :class="{ active: showingProfile }" :aria-current="showingProfile ? 'page' : undefined" @click="setActiveTool('profile')">
+            <AppIcon name="user" :size="16" />个人中心
+          </el-button>
           <el-button
-            v-for="tab in settingsTabs"
+            v-for="tab in matchingTabs"
             :key="tab.key"
-            :class="{ active: activeTab === tab.key }"
-            :aria-current="activeTab === tab.key ? 'page' : undefined"
-            @click="activeTab = tab.key"
+            :class="{ active: !showingProfile && activeTab === tab.key }"
+            :aria-current="!showingProfile && activeTab === tab.key ? 'page' : undefined"
+            @click="openSettingsTab(tab.key)"
           >
             <AppIcon :name="tab.icon" :size="16" />
             <span>{{ tab.label }}</span>
           </el-button>
+          <el-button v-for="section in matchingSections" :key="section.label" @click="openTerminalSection(section.label)">
+            <AppIcon name="terminal" :size="16" />{{ section.label }}
+          </el-button>
+          <p v-if="!matchesProfile && !matchingTabs.length && !matchingSections.length" role="status">未找到相关设置</p>
         </nav>
+        </aside>
 
-        <div class="system-settings-content" :aria-busy="currentLoading || currentBusy">
+        <div v-if="showingProfile" class="system-settings-content">
+          <ProfileCenter />
+        </div>
+        <div v-else-if="canViewSettings" class="system-settings-content" :aria-busy="currentLoading || currentBusy">
           <div class="system-settings-section-heading">
-            <h2>{{ currentTab.title }}</h2>
-            <p>{{ currentTab.subtitle }}</p>
+            <h2>{{ currentTab.label }}</h2>
+            <div class="system-settings-actions">
+              <el-button v-if="canUsePageAction('systemSettings', 'refresh')" title="刷新" aria-label="刷新" :loading="currentLoading" :disabled="currentBusy" @click="refreshCurrentTab">
+                <AppIcon name="refresh" :size="14" />
+              </el-button>
+              <el-button v-if="canUsePageAction('systemSettings', 'reset')" :disabled="currentBusy || currentLoading" @click="resetCurrentTab">恢复默认</el-button>
+              <el-button v-if="canSave" type="primary" :loading="currentBusy" :disabled="currentLoading" @click="saveCurrentTab">保存</el-button>
+            </div>
           </div>
           <p v-if="currentMessage" class="system-settings-message" role="status">{{ currentMessage }}</p>
           <p v-if="currentLoading" class="settings-loading" role="status">正在加载设置…</p>
@@ -845,15 +885,31 @@ onMounted(() => {
 
         <section v-else-if="activeTab === 'terminal'" class="settings-section single terminal-preferences">
           <nav class="terminal-preference-tabs" aria-label="终端设置分类">
-            <button v-for="item in ['显示', '输入与剪贴板', '行为', '连接与保活', '自动化']" :key="item"
-              type="button" :aria-pressed="terminalTab === item" @click="terminalTab = item">{{ item }}</button>
+            <el-button v-for="item in terminalSections" :key="item.label" :disabled="false"
+              native-type="button" :aria-pressed="terminalTab === item.label" @click="terminalTab = item.label">{{ item.label }}</el-button>
           </nav>
           <TerminalDisplay v-if="terminalTab === '显示'" v-model="terminalSettingsDraft.preferences"
             v-model:font-size="terminalSettingsDraft.defaultFontSize" :disabled="!canSave || currentLoading || currentBusy" />
+          <TerminalLayoutSettings v-if="terminalTab === '显示'" v-model="terminalSettingsDraft.preferences"
+            v-model:scrollback="terminalSettingsDraft.scrollbackLines" />
           <div class="terminal-settings-groups">
-            <section v-if="terminalTab === '输入与剪贴板'" class="terminal-options">
-              <label>选中文本自动复制<el-switch v-model="terminalSettingsDraft.preferences.copyOnSelect" /></label>
-              <label>粘贴多行文本前确认<el-switch v-model="terminalSettingsDraft.preferences.confirmMultiline" /></label>
+            <section v-if="terminalTab === '输入与剪贴板'">
+              <h4>剪贴板</h4>
+              <div class="terminal-options">
+                <div class="terminal-setting-row">
+                  <span>多行粘贴<small>粘贴包含换行的文本时，是否先确认再发送到终端。</small></span>
+                  <el-radio-group v-model="terminalSettingsDraft.preferences.confirmMultiline" aria-label="多行粘贴">
+                    <el-radio-button :value="false">直接粘贴</el-radio-button>
+                    <el-radio-button :value="true">粘贴前确认</el-radio-button>
+                  </el-radio-group>
+                </div>
+              </div>
+            </section>
+            <section v-if="terminalTab === '输入与剪贴板'">
+              <h4>鼠标</h4>
+              <div class="terminal-options">
+                <label><span>选中即复制<small>自动将终端中选中的文字复制到系统剪贴板。</small></span><el-switch v-model="terminalSettingsDraft.preferences.copyOnSelect" /></label>
+              </div>
             </section>
             <section v-if="terminalTab === '行为'" class="terminal-options">
               <label>输入时滚动到底部<el-switch v-model="terminalSettingsDraft.preferences.scrollOnInput" /></label>
@@ -932,16 +988,13 @@ onMounted(() => {
             </section>
 
             <section v-if="terminalTab === '行为'">
-              <h4>窗口与滚屏</h4>
+              <h4>窗口尺寸</h4>
               <div class="settings-field-grid terminal-settings-field-grid">
                 <el-form-item label="默认列数">
                   <el-input-number v-model="terminalSettingsDraft.defaultCols" :disabled="!canSave" :min="40" :max="300" />
                 </el-form-item>
                 <el-form-item label="默认行数">
                   <el-input-number v-model="terminalSettingsDraft.defaultRows" :disabled="!canSave" :min="10" :max="120" />
-                </el-form-item>
-                <el-form-item label="滚屏行数">
-                  <el-input-number v-model="terminalSettingsDraft.scrollbackLines" :disabled="!canSave" :min="100" :max="50000" />
                 </el-form-item>
               </div>
             </section>
@@ -1055,7 +1108,7 @@ onMounted(() => {
               <span>闲置断开</span>
               <strong>{{ terminalSettingsDraft.idleDisconnectMinutes ? `${terminalSettingsDraft.idleDisconnectMinutes} 分钟` : '不自动断开' }}</strong>
               <span>默认终端</span>
-              <strong>{{ terminalSettingsDraft.defaultCols }}x{{ terminalSettingsDraft.defaultRows }} · {{ terminalSettingsDraft.defaultFontSize }}px · {{ terminalSettingsDraft.scrollbackLines }} 行</strong>
+              <strong>{{ terminalSettingsDraft.defaultCols }}x{{ terminalSettingsDraft.defaultRows }} · {{ terminalSettingsDraft.defaultFontSize }}px · {{ terminalSettingsDraft.preferences.unlimitedScrollback ? '不限回滚' : terminalSettingsDraft.scrollbackLines + ' 行' }}</strong>
               <span>批量执行上限</span>
               <strong>{{ terminalSettingsDraft.bulkExecutionMaxTargets }} 台主机</strong>
             </section>

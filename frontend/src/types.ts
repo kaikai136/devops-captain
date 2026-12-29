@@ -313,6 +313,14 @@ export interface TerminalPreferences {
   confirmMultiline: boolean;
   scrollOnInput: boolean;
   smoothScroll: boolean;
+  padding: 'compact' | 'standard' | 'relaxed';
+  gutter: 'off' | 'number' | 'time' | 'both';
+  milliseconds: boolean;
+  unlimitedScrollback: boolean;
+  scrollbarWidth: number;
+  autoWrap: boolean;
+  bottomRows: number;
+  compatibilityMode: boolean;
 }
 
 export interface AuthSessionConfig {

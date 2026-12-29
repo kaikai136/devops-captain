@@ -274,6 +274,14 @@ class TerminalPreferencesSerializer(serializers.Serializer):
     confirmMultiline = serializers.BooleanField(required=False)
     scrollOnInput = serializers.BooleanField(required=False)
     smoothScroll = serializers.BooleanField(required=False)
+    padding = serializers.ChoiceField(choices=['compact', 'standard', 'relaxed'], required=False)
+    gutter = serializers.ChoiceField(choices=['off', 'number', 'time', 'both'], required=False)
+    milliseconds = serializers.BooleanField(required=False)
+    unlimitedScrollback = serializers.BooleanField(required=False)
+    scrollbarWidth = serializers.ChoiceField(choices=[6, 10, 16], required=False)
+    autoWrap = serializers.BooleanField(required=False)
+    bottomRows = serializers.ChoiceField(choices=[0, 1, 2, 3, 5, 8], required=False)
+    compatibilityMode = serializers.BooleanField(required=False)
     customThemes = serializers.DictField(
         child=serializers.ListField(
             child=serializers.RegexField(r'^#[0-9a-fA-F]{6}$'), min_length=19, max_length=19,

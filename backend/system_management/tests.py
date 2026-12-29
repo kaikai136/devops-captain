@@ -1218,11 +1218,22 @@ class SystemSettingsApiTests(TestCase):
 
     def test_terminal_settings_preserve_preferences_and_validate_palette(self):
         colors = ['#123456'] * 19
-        prefs = {'darkTheme': '自定义 · 夜间', 'customThemes': {'自定义 · 夜间': colors}, 'lineHeight': 140}
-        payload = {'key': 'terminal_settings', 'value': {'preferences': prefs}}
+        prefs = {
+            'darkTheme': '自定义 · 夜间', 'customThemes': {'自定义 · 夜间': colors}, 'lineHeight': 140,
+            'padding': 'compact', 'gutter': 'both', 'milliseconds': True, 'unlimitedScrollback': False,
+            'scrollbarWidth': 16, 'autoWrap': False, 'bottomRows': 3, 'compatibilityMode': True,
+        }
+        payload = {'key': 'terminal_settings', 'value': {'preferences': prefs, 'scrollbackLines': 100000}}
         response = self.client.post('/api/system/settings/', data=payload, content_type='application/json')
         self.assertEqual(response.status_code, 201)
         self.assertEqual(response.json()['value']['preferences'], prefs)
+        self.assertEqual(response.json()['value']['scrollbackLines'], 100000)
+        prefs['gutter'] = 'time'
+        url = '/api/system/settings/terminal_settings/'
+        response = self.client.put(url, data=payload, content_type='application/json')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()['value']['preferences'], prefs)
+        self.assertEqual(self.client.get(url).json()['value']['preferences'], prefs)
         colors[0] = 'invalid'
         response = self.client.put('/api/system/settings/terminal_settings/', data=payload, content_type='application/json')
         self.assertEqual(response.status_code, 400)

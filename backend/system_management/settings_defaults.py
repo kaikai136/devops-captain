@@ -69,6 +69,6 @@ TERMINAL_SETTINGS_FIELD_LIMITS = {
     "defaultCols": (40, 300),
     "defaultRows": (10, 120),
     "defaultFontSize": (10, 24),
-    "scrollbackLines": (100, 50000),
+    "scrollbackLines": (100, 100000),
     "bulkExecutionMaxTargets": (1, 1000),
 }

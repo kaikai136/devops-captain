@@ -117,7 +117,8 @@ describe('app shell upgrade contract', () => {
 
     expect(app).toContain('<Transition name="fade-transform" mode="out-in" appear>');
     expect(app).toContain('class="workspace-tool-view"');
-    expect(app).toContain(':key="activeTool"');
+    expect(app).toContain(':key="sidebarTool"');
+    expect(app).toContain("activeTool.value === 'profile' ? 'systemSettings' : activeTool.value");
     expect(workspaceStyles).toContain('.fade-transform-enter-active');
     expect(workspaceStyles).toContain('transition: all 0.2s;');
     expect(workspaceStyles).toContain('transform: translateX(-30px);');

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import Guacamole from 'guacamole-common-js';
 import { acceptPaste, bindTerminalPreferences } from '../../features/terminal/themes/terminalAppearance';
-import { FitAddon } from '@xterm/addon-fit';
+import { TerminalLayoutFit } from '../../features/terminal/themes/terminalLayout';
 import { SearchAddon } from '@xterm/addon-search';
 import { Terminal } from '@xterm/xterm';
 import type { IDisposable } from '@xterm/xterm';
@@ -118,7 +118,7 @@ const pastePrompt = ref<SimplePastePromptState>({
 });
 
 let xterm: Terminal | null = null;
-let fitAddon: FitAddon | null = null;
+let fitAddon: TerminalLayoutFit | null = null;
 let searchAddon: SearchAddon | null = null;
 let sshSocket: WebSocket | null = null;
 let resizeObserver: ResizeObserver | null = null;
@@ -277,7 +277,7 @@ function buildWebSocketUrl(hostId: number) {
 function connectSsh(selectedHost: TerminalHost) {
   terminalFontSize.value = readTerminalFontSize();
   const terminal = markRaw(new Terminal(createTerminalScreenOptions(readTerminalFontSize(), terminalSettings.value.scrollbackLines)));
-  const fit = markRaw(new FitAddon());
+  const fit = markRaw(new TerminalLayoutFit(terminal, terminalSettings.value.preferences));
   const search = markRaw(new SearchAddon({ highlightLimit: 2000 }));
   terminal.loadAddon(fit);
   terminal.loadAddon(search);

@@ -1,6 +1,7 @@
 import type { ITerminalOptions, Terminal } from '@xterm/xterm';
 import type { TerminalPreferences } from '../../../types';
 import palettes from './palettes.json';
+import { bindTerminalLayout } from './terminalLayout';
 
 export const colorKeys = [
   'background', 'foreground', 'cursor', 'black', 'red', 'green', 'yellow', 'blue', 'magenta', 'cyan', 'white',
@@ -39,14 +40,19 @@ export function terminalAppearance(prefs: TerminalPreferences, dark: boolean): I
 }
 
 export function bindTerminalPreferences(terminal: Terminal, prefs: TerminalPreferences) {
+  const root = terminal.element!;
+  const host = root.parentElement!;
   const applyTheme = () => {
     const dark = localStorage.getItem('ops-tool.workspace-theme') === 'dark';
-    terminal.options = terminalAppearance(prefs, dark);
-    if (terminal.element && terminal.options.theme?.background) {
-      terminal.element.style.backgroundColor = terminal.options.theme.background;
-    }
+    const options = terminalAppearance(prefs, dark);
+    terminal.options = options;
+    const background = options.theme?.background ?? '#000000';
+    host.style.backgroundColor = background;
+    root.style.backgroundColor = background;
+    host.closest<HTMLElement>('.terminal-screen')?.style.setProperty('--terminal-background', background);
   };
   applyTheme();
+  const disposeLayout = bindTerminalLayout(terminal, prefs);
   const onStorage = (event: StorageEvent) => {
     if (event.key === 'ops-tool.workspace-theme') applyTheme();
   };
@@ -56,6 +62,7 @@ export function bindTerminalPreferences(terminal: Terminal, prefs: TerminalPrefe
     if (text) void navigator.clipboard?.writeText(text).catch(() => {});
   });
   return { dispose() {
+    disposeLayout();
     window.removeEventListener('storage', onStorage);
     if (selection) selection.dispose();
   } };

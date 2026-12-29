@@ -27,6 +27,17 @@ describe('terminal settings utilities', () => {
     expect(normalizeTerminalSettings({})).toEqual(createDefaultTerminalSettings());
   });
 
+  it('preserves old scrollback sizes and falls back for invalid layout options', () => {
+    const settings = normalizeTerminalSettings({
+      scrollbackLines: 200,
+      preferences: { gutter: 'both', milliseconds: true, bottomRows: 6, scrollbarWidth: 0, padding: 'large' },
+    });
+    expect(settings.scrollbackLines).toBe(200);
+    expect(settings.preferences).toMatchObject({
+      gutter: 'both', milliseconds: true, bottomRows: 0, scrollbarWidth: 10, padding: 'standard',
+    });
+  });
+
   it('clamps terminal settings into supported ranges', () => {
     const settings = normalizeTerminalSettings({
       sshConnectTimeoutSeconds: 0,
@@ -50,7 +61,7 @@ describe('terminal settings utilities', () => {
     expect(settings.webSocketHeartbeatSeconds).toBe(0);
     expect(settings.idleDisconnectMinutes).toBe(1440);
     expect(settings.defaultFontSize).toBe(24);
-    expect(settings.scrollbackLines).toBe(50000);
+    expect(settings.scrollbackLines).toBe(100000);
   });
 
   it('uses global default terminal font size only when local storage is empty', () => {

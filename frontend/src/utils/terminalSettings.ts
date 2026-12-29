@@ -18,6 +18,14 @@ export function createDefaultTerminalSettings(): TerminalSettingsConfig {
       confirmMultiline: false,
       scrollOnInput: true,
       smoothScroll: false,
+      padding: 'standard',
+      gutter: 'off',
+      milliseconds: false,
+      unlimitedScrollback: false,
+      scrollbarWidth: 10,
+      autoWrap: true,
+      bottomRows: 0,
+      compatibilityMode: true,
     },
     sshConnectTimeoutSeconds: 15,
     sshBannerTimeoutSeconds: 30,
@@ -64,7 +72,7 @@ const terminalSettingLimits: Record<NumericSetting, [number, number]> = {
   defaultCols: [40, 300],
   defaultRows: [10, 120],
   defaultFontSize: [10, 24],
-  scrollbackLines: [100, 50000],
+  scrollbackLines: [100, 100000],
   bulkExecutionMaxTargets: [1, 1000],
 };
 
@@ -92,10 +100,18 @@ function normalizePreferences(raw: TerminalPreferences | undefined, defaults: Te
   for (const key of ['lightTheme', 'darkTheme', 'fontFamily'] as const) {
     if (typeof raw[key] === 'string' && raw[key].trim()) result[key] = raw[key].trim().slice(0, 80);
   }
-  for (const key of ['cursorBlink', 'copyOnSelect', 'confirmMultiline', 'scrollOnInput', 'smoothScroll'] as const) {
+  const toggles = [
+    'cursorBlink', 'copyOnSelect', 'confirmMultiline', 'scrollOnInput', 'smoothScroll',
+    'milliseconds', 'unlimitedScrollback', 'autoWrap', 'compatibilityMode',
+  ] as const;
+  for (const key of toggles) {
     if (typeof raw[key] === 'boolean') result[key] = raw[key];
   }
   result.lineHeight = cleanInt(raw.lineHeight, defaults.lineHeight, 100, 200);
+  if (['compact', 'standard', 'relaxed'].includes(raw.padding)) result.padding = raw.padding;
+  if (['off', 'number', 'time', 'both'].includes(raw.gutter)) result.gutter = raw.gutter;
+  if ([6, 10, 16].includes(raw.scrollbarWidth)) result.scrollbarWidth = raw.scrollbarWidth;
+  if ([0, 1, 2, 3, 5, 8].includes(raw.bottomRows)) result.bottomRows = raw.bottomRows;
   if (['bar', 'underline', 'block'].includes(raw.cursorStyle)) result.cursorStyle = raw.cursorStyle;
   result.customThemes = Object.fromEntries(Object.entries(raw.customThemes ?? {}).filter(([name, colors]) =>
     name.startsWith('自定义 · ') && Array.isArray(colors) && colors.length === 19 &&

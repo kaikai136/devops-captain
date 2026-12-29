@@ -35,7 +35,6 @@ const LoginPage = defineAsyncComponent(() => import('./components/auth/LoginPage
 const MachineProbe = defineAsyncComponent(() => import('./components/tools/MachineProbe.vue'));
 const OperationLogManager = defineAsyncComponent(() => import('./components/tools/OperationLogManager.vue'));
 const PasswordGenerator = defineAsyncComponent(() => import('./components/tools/PasswordGenerator.vue'));
-const ProfileCenter = defineAsyncComponent(() => import('./components/tools/ProfileCenter.vue'));
 const RoleManager = defineAsyncComponent(() => import('./components/tools/RoleManager.vue'));
 const SecurityScanPanel = defineAsyncComponent(() => import('./components/tools/SecurityScanPanel.vue'));
 const SubnetCalculator = defineAsyncComponent(() => import('./components/tools/SubnetCalculator.vue'));
@@ -153,6 +152,15 @@ const sidebarClockTime = computed(() =>
     hour12: false,
   }).format(sidebarNow.value),
 );
+const sidebarTool = computed(() => activeTool.value === 'profile' ? 'systemSettings' : activeTool.value);
+const sidebarGroups = computed(() => navGroups.value.map(group => {
+  if (group.key !== 'system') return group;
+  const items = group.items.filter(item => item.key !== 'profile');
+  if (!items.some(item => item.key === 'systemSettings') && canAccessPage('profile')) {
+    items.push({ key: 'systemSettings', label: '系统设置', desc: '个人中心' });
+  }
+  return { ...group, items };
+}));
 const breadcrumbItems = computed(() =>
   activeTool.value === 'dashboard'
     ? [
@@ -162,6 +170,7 @@ const breadcrumbItems = computed(() =>
     : [
         { key: 'home', label: '首页' },
         { key: activeNavGroup.value.key, label: activeNavGroup.value.label },
+        ...(activeTool.value === 'profile' ? [{ key: 'systemSettings', label: '系统设置' }] : []),
         { key: activeNavItem.value.key, label: activeNavItem.value.label },
       ],
 );
@@ -241,6 +250,10 @@ async function lockCurrentSession() {
 }
 
 function handleSidebarSelect(index: string) {
+  if (index === 'systemSettings' && !canAccessPage('systemSettings') && canAccessPage('profile')) {
+    selectNavItem('profile');
+    return;
+  }
   if (index === 'dashboard') {
     setActiveTool('dashboard');
     return;
@@ -298,7 +311,7 @@ function handleFloatAction(command: 'theme' | 'refresh' | 'top') {
             class="workspace-nav-menu"
             :collapse="sidebarCollapsed"
             :collapse-transition="false"
-            :default-active="activeTool"
+            :default-active="sidebarTool"
             :ellipsis="false"
             :unique-opened="true"
             @select="handleSidebarSelect"
@@ -307,7 +320,7 @@ function handleFloatAction(command: 'theme' | 'refresh' | 'top') {
               <SidebarIcon :name="navItemIcon(dashboardNavItem.key)" :size="20" />
               <span>{{ dashboardNavItem.label }}</span>
             </el-menu-item>
-            <el-sub-menu v-for="group in navGroups" :key="group.key" :index="group.key" popper-class="workspace-nav-popper">
+            <el-sub-menu v-for="group in sidebarGroups" :key="group.key" :index="group.key" popper-class="workspace-nav-popper">
               <template #title>
                 <SidebarIcon :name="navGroupIcon(group.key)" :size="20" />
                 <span>{{ group.label }}</span>
@@ -445,7 +458,7 @@ function handleFloatAction(command: 'theme' | 'refresh' | 'top') {
         <template v-if="!isLocked || hasWorkspaceDataLoaded">
           <HostManager v-if="hostManagerOpened" v-show="activeTool === 'hosts'" />
           <Transition name="fade-transform" mode="out-in" appear>
-            <div :key="activeTool" class="workspace-tool-view">
+            <div :key="sidebarTool" class="workspace-tool-view">
               <DashboardPage v-if="activeTool === 'dashboard'" ref="dashboardPageRef" />
               <IpScanner v-else-if="activeTool === 'ip'" />
               <DatabaseManagementPanel v-else-if="activeTool === 'databaseManagement'" />
@@ -464,8 +477,7 @@ function handleFloatAction(command: 'theme' | 'refresh' | 'top') {
               <OperationLogManager v-else-if="activeTool === 'operationLogs'" />
               <UserManager v-else-if="activeTool === 'users'" />
               <RoleManager v-else-if="activeTool === 'roles'" />
-              <ProfileCenter v-else-if="activeTool === 'profile'" />
-              <SystemSettingsPanel v-else-if="activeTool === 'systemSettings'" />
+              <SystemSettingsPanel v-else-if="sidebarTool === 'systemSettings'" />
             </div>
           </Transition>
         </template>

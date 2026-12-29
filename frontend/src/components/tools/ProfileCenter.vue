@@ -10,7 +10,7 @@ import { errorMessage } from '@shared/utils/errors';
 import AppIcon from '@shared/components/AppIcon.vue';
 import UserAvatar from '@shared/components/UserAvatar.vue';
 
-const { activeTool, currentUser, updateCurrentUser, showToast, logout, copyText, canUsePageAction, canUseAnyPageAction } = useToolContext();
+const { currentUser, updateCurrentUser, showToast, logout, copyText, canUsePageAction, canUseAnyPageAction } = useToolContext();
 
 const isLoading = ref(false);
 const isSavingProfile = ref(false);
@@ -54,7 +54,6 @@ const canDisableTwoFactor = computed(() => canUsePageAction('profile', '2fa_disa
 onMounted(loadProfile);
 
 async function loadProfile() {
-  if (activeTool.value !== 'profile') return;
   isLoading.value = true;
   message.value = '';
   try {
@@ -197,10 +196,9 @@ async function readProfileResponse(response: Response): Promise<ProfilePayload> 
 </script>
 
 <template>
-  <section v-if="activeTool === 'profile'" class="profile-center-page">
+  <section class="profile-center-page">
     <header class="profile-page-title">
-      <span>系统管理</span>
-      <h1>个人中心</h1>
+      <h2>个人中心</h2>
       <p>管理个人资料、头像和账户安全。</p>
     </header>
     <el-alert v-if="message" class="profile-message" type="error" :closable="false" :title="message" />

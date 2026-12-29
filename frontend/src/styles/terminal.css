@@ -2956,9 +2956,9 @@ input {
   height: 100%;
   overflow: hidden;
   margin: 0;
-  background: #000;
+  background: var(--terminal-background, #000);
   color: #f5f7fb;
-  padding: 8px 10px;
+  padding: 0;
   font-family: Consolas, "Courier New", monospace;
   font-size: 15px;
   line-height: 1.35;
@@ -2966,7 +2966,7 @@ input {
 
 .terminal-panel {
   position: absolute;
-  inset: 8px 10px;
+  inset: 0;
   display: grid;
   grid-template-rows: minmax(0, 1fr) auto;
   overflow: hidden;
@@ -3005,7 +3005,7 @@ input {
   min-height: 0;
   overflow: hidden;
   border: 1px solid #26384f;
-  background: #000;
+  background: var(--terminal-background, #000);
   opacity: 0;
   pointer-events: none;
   transform: none;

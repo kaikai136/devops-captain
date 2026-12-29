@@ -13,14 +13,9 @@
   color: var(--ui-foreground);
 }
 
-.profile-center-page .profile-page-title span {
-  color: var(--ui-muted-foreground);
-  font-size: 12px;
-}
-
-.profile-center-page h1 {
+.profile-center-page h2 {
   margin: 2px 0 6px;
-  font-size: 23px;
+  font-size: 26px;
   font-weight: 600;
   line-height: 1.4;
 }

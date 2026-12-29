@@ -19,7 +19,8 @@ describe('SystemSettingsPanel layout and interaction contract', () => {
     expect(script).toContain("if (activeTab.value === 'system') await loadSystemSettings()");
     expect(script).toContain("else if (activeTab.value === 'terminal') await loadTerminalSettingsSetting()");
     expect(script).toContain("if (activeTab.value === 'system') resetSystemSettingsDraft()");
-    expect(template).toContain('@click="activeTab = tab.key"');
+    expect(template).toContain('@click="openSettingsTab(tab.key)"');
+    expect(script).toContain("setActiveTool('systemSettings')");
     expect(template).toContain(':disabled="!canSave || currentLoading || currentBusy"');
   });
 
@@ -37,7 +38,10 @@ describe('SystemSettingsPanel layout and interaction contract', () => {
     const { template } = panelParts();
 
     expect(template).toContain('v-if="canSave" type="primary"');
-    expect(template).toContain(':aria-current="activeTab === tab.key ? \'page\' : undefined"');
+    expect(template).toContain(':aria-current="!showingProfile && activeTab === tab.key ? \'page\' : undefined"');
+    expect(template).toContain('v-if="showingProfile"');
+    expect(template).toContain('<ProfileCenter />');
+    expect(template).toContain('v-else-if="canViewSettings"');
     expect(template).toContain(':disabled="!canSave || currentLoading || currentBusy"');
     expect(template).toContain('class="system-settings-tabs"');
   });

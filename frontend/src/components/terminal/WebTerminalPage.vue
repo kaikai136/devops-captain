@@ -4,7 +4,7 @@ import type { InputInstance } from 'element-plus';
 import Guacamole from 'guacamole-common-js';
 import { acceptPaste, bindTerminalPreferences } from '../../features/terminal/themes/terminalAppearance';
 import { appendContainerToSocketUrl } from '../../features/hosts/api/monitoring';
-import { FitAddon } from '@xterm/addon-fit';
+import { TerminalLayoutFit } from '../../features/terminal/themes/terminalLayout';
 import { SearchAddon, type ISearchOptions } from '@xterm/addon-search';
 import { Terminal } from '@xterm/xterm';
 import type { IBufferLine, IDisposable } from '@xterm/xterm';
@@ -94,7 +94,7 @@ interface TerminalTab {
   colorId: TerminalTabColorId | null;
   status: TerminalStatus;
   terminal: Terminal;
-  fitAddon: FitAddon;
+  fitAddon: TerminalLayoutFit;
   searchAddon: SearchAddon;
   socket: WebSocket | null;
   guacClient: GuacamoleClientInstance | null;
@@ -2390,7 +2390,7 @@ function createTerminalTab(
       },
     }),
   );
-  const fitAddon = markRaw(new FitAddon());
+  const fitAddon = markRaw(new TerminalLayoutFit(terminal, terminalSettings.value.preferences));
   const searchAddon = markRaw(new SearchAddon({ highlightLimit: 2000 }));
   terminal.loadAddon(fitAddon);
   terminal.loadAddon(searchAddon);
