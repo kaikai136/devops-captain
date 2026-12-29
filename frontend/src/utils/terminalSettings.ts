@@ -1,4 +1,4 @@
-import type { TerminalSettingsConfig } from '../types';
+import type { TerminalPreferences, TerminalSettingsConfig } from '../types';
 
 export const TERMINAL_FONT_SIZE_DEFAULT = 17;
 export const TERMINAL_FONT_SIZE_MIN = 10;
@@ -6,6 +6,19 @@ export const TERMINAL_FONT_SIZE_MAX = 24;
 
 export function createDefaultTerminalSettings(): TerminalSettingsConfig {
   return {
+    preferences: {
+      lightTheme: '默认',
+      darkTheme: '默认',
+      customThemes: {},
+      fontFamily: 'Consolas',
+      lineHeight: 125,
+      cursorStyle: 'block',
+      cursorBlink: true,
+      copyOnSelect: false,
+      confirmMultiline: false,
+      scrollOnInput: true,
+      smoothScroll: false,
+    },
     sshConnectTimeoutSeconds: 15,
     sshBannerTimeoutSeconds: 30,
     sshAuthTimeoutSeconds: 20,
@@ -30,7 +43,8 @@ export function createDefaultTerminalSettings(): TerminalSettingsConfig {
   };
 }
 
-const terminalSettingLimits: Record<keyof TerminalSettingsConfig, [number, number]> = {
+type NumericSetting = Exclude<keyof TerminalSettingsConfig, 'preferences'>;
+const terminalSettingLimits: Record<NumericSetting, [number, number]> = {
   sshConnectTimeoutSeconds: [1, 300],
   sshBannerTimeoutSeconds: [1, 300],
   sshAuthTimeoutSeconds: [1, 300],
@@ -64,11 +78,30 @@ export function normalizeTerminalSettings(value: unknown): TerminalSettingsConfi
   const defaults = createDefaultTerminalSettings();
   const raw = typeof value === 'object' && value !== null ? (value as Partial<TerminalSettingsConfig>) : {};
   const normalized = { ...defaults };
-  for (const key of Object.keys(defaults) as Array<keyof TerminalSettingsConfig>) {
+  for (const key of Object.keys(terminalSettingLimits) as NumericSetting[]) {
     const [min, max] = terminalSettingLimits[key];
     normalized[key] = cleanInt(raw[key], defaults[key], min, max);
   }
+  normalized.preferences = normalizePreferences(raw.preferences, defaults.preferences);
   return normalized;
+}
+
+function normalizePreferences(raw: TerminalPreferences | undefined, defaults: TerminalPreferences) {
+  if (!raw || typeof raw !== 'object') return defaults;
+  const result = { ...defaults };
+  for (const key of ['lightTheme', 'darkTheme', 'fontFamily'] as const) {
+    if (typeof raw[key] === 'string' && raw[key].trim()) result[key] = raw[key].trim().slice(0, 80);
+  }
+  for (const key of ['cursorBlink', 'copyOnSelect', 'confirmMultiline', 'scrollOnInput', 'smoothScroll'] as const) {
+    if (typeof raw[key] === 'boolean') result[key] = raw[key];
+  }
+  result.lineHeight = cleanInt(raw.lineHeight, defaults.lineHeight, 100, 200);
+  if (['bar', 'underline', 'block'].includes(raw.cursorStyle)) result.cursorStyle = raw.cursorStyle;
+  result.customThemes = Object.fromEntries(Object.entries(raw.customThemes ?? {}).filter(([name, colors]) =>
+    name.startsWith('自定义 · ') && Array.isArray(colors) && colors.length === 19 &&
+    colors.every(color => typeof color === 'string' && /^#[0-9a-f]{6}$/i.test(color)),
+  ));
+  return result;
 }
 
 export function clampTerminalFontSize(value: number, fallback = TERMINAL_FONT_SIZE_DEFAULT) {

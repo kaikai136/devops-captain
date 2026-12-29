@@ -277,6 +277,7 @@ export interface LogRetentionConfig {
 }
 
 export interface TerminalSettingsConfig {
+  preferences: TerminalPreferences;
   sshConnectTimeoutSeconds: number;
   sshBannerTimeoutSeconds: number;
   sshAuthTimeoutSeconds: number;
@@ -298,6 +299,20 @@ export interface TerminalSettingsConfig {
   defaultFontSize: number;
   scrollbackLines: number;
   bulkExecutionMaxTargets: number;
+}
+
+export interface TerminalPreferences {
+  lightTheme: string;
+  darkTheme: string;
+  customThemes: Record<string, string[]>;
+  fontFamily: string;
+  lineHeight: number;
+  cursorStyle: 'block' | 'bar' | 'underline';
+  cursorBlink: boolean;
+  copyOnSelect: boolean;
+  confirmMultiline: boolean;
+  scrollOnInput: boolean;
+  smoothScroll: boolean;
 }
 
 export interface AuthSessionConfig {

@@ -128,7 +128,7 @@ describe('useHostManager facade contract', () => {
     expect(manager.hostGroupRoot.value).toMatchObject({ key: null, label: 'DEFAULT', count: 0, level: 0, isRoot: true });
     expect(manager.hostGroupRootExpanded.value).toBe(true);
     expect(manager.hostDialog.value).toBeNull();
-    expect(manager.hostForm.value.name).toBe('host-10');
+    expect(manager.hostForm.value.name).toBe('');
     expect(manager.hostMoveDialogOpen.value).toBe(false);
     expect(manager.isLoadingHosts.value).toBe(false);
     expect(manager.verifyingHostIds.value).toEqual(new Set());

@@ -1,8 +1,29 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiResponseError } from '../../../../api';
-import { updateTerminalFileContent } from '../terminal';
+import { updateTerminalFileContent, uploadTerminalFile } from '../terminal';
 
 afterEach(() => vi.unstubAllGlobals());
+
+describe('terminal chunk uploads', () => {
+  it('keeps offsets above 4 GiB and sends only one slice per request', async () => {
+    const size = 2 ** 32 + 7;
+    const slice = vi.fn((start: number, end: number) => new Blob([String(end - start)]));
+    const file = { name: 'test.bin', size, slice } as unknown as File;
+    let written = 0;
+    vi.stubGlobal('fetch', async (url: string, options: RequestInit) => {
+      expect(url).toContain('/files/upload/chunk/');
+      if (options.body instanceof FormData) {
+        expect(options.body.get('token')).toBe(String(written));
+        written += Number(await (options.body.get('file') as Blob).text());
+      }
+      return Response.json({ token: String(written), size: written, protocol: 'sftp' });
+    });
+    const result = await uploadTerminalFile(7, { directory: '/tmp', filename: file.name, relativePath: '', file });
+    expect(slice).toHaveBeenCalledTimes(513);
+    expect(slice).toHaveBeenLastCalledWith(2 ** 32, size);
+    expect(result.size).toBe(size);
+  });
+});
 
 describe('terminal file saves', () => {
   it('sends the baseline and explicit force flag in multipart form', async () => {

@@ -64,6 +64,7 @@ ENDPOINTS = [
         ("get",),
     ),
     ("files", "terminal_file_upload", "/api/web-terminal/hosts/1/files/upload/", ("post",)),
+    ("files", "terminal_file_upload_chunk", "/api/web-terminal/hosts/1/files/upload/chunk/", ("post",)),
     (
         "files",
         "terminal_file_create_file",

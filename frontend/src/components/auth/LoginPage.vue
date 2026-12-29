@@ -75,7 +75,7 @@ watch(effectiveDark, (dark) => document.documentElement.classList.toggle('dark',
 <template>
   <LoginWelcomeSplash v-if="isWelcomeVisible" :exiting="isWelcomeExiting" />
   <main
-    class="login-shell login-layout-glass"
+    class="login-shell"
     :class="{ 'login-dark': effectiveDark }"
     :inert="isWelcomeVisible"
     :aria-hidden="isWelcomeVisible ? true : undefined"

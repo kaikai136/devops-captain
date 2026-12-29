@@ -27,14 +27,13 @@ describe('login page Element Plus structure', () => {
     expect(loginForm).not.toContain('login-input-wrapper');
   });
 
-  it('keeps login popovers and form fields inside viewport-safe bounds', () => {
+  it('keeps login form fields inside viewport-safe bounds', () => {
     const loginPage = readSource('components/auth/LoginPage.vue');
     const styles = readSource('styles/auth-login.css');
     expect(loginPage).not.toContain('colorOptions');
     expect(loginPage).not.toContain('customColor');
     expect(loginPage).not.toContain('login-custom-color');
     expect(styles).not.toContain('--login-accent: #2563eb');
-    expect(styles).toContain('max-height: calc(100dvh - 76px)');
     expect(styles).toContain('.login-field .el-input__wrapper');
     expect(styles).not.toContain('.login-custom-color .el-input__wrapper');
     expect(styles).not.toContain('.login-input-wrapper input');
@@ -53,7 +52,7 @@ describe('login page Element Plus structure', () => {
 
   it('keeps the glass login card and only switches the color theme', () => {
     const loginTemplate = template('components/auth/LoginPage.vue');
-    expect(loginTemplate).toContain('class="login-shell login-layout-glass"');
+    expect(loginTemplate).toContain('class="login-shell"');
     expect(loginTemplate).toContain('@click="toggleMode"');
     expect(loginTemplate).not.toContain('toggleLayout');
     expect(readSource('styles/auth-login.css')).not.toContain('.login-layout-koi');

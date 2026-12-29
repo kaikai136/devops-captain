@@ -2,6 +2,7 @@
 import { computed, defineAsyncComponent, markRaw, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import type { InputInstance } from 'element-plus';
 import Guacamole from 'guacamole-common-js';
+import { acceptPaste, bindTerminalPreferences } from '../../features/terminal/themes/terminalAppearance';
 import { appendContainerToSocketUrl } from '../../features/hosts/api/monitoring';
 import { FitAddon } from '@xterm/addon-fit';
 import { SearchAddon, type ISearchOptions } from '@xterm/addon-search';
@@ -1504,6 +1505,7 @@ function sendTextToTerminal(value: string, tab: TerminalTab | null) {
 }
 
 function sendPastedTextToTerminal(value: string, tab: TerminalTab | null) {
+  if (!acceptPaste(value, terminalSettings.value.preferences)) return;
   sendTextToTerminal(normalizeTerminalPasteText(value), tab);
 }
 
@@ -1512,6 +1514,7 @@ function sendControlToTerminal(value: string, tab: TerminalTab | null) {
 }
 
 function sendPastedTextToMultiExecutionTargets(value: string) {
+  if (!acceptPaste(value, terminalSettings.value.preferences)) return;
   sendTerminalInputToMultiExecutionTargets(normalizeTerminalPasteText(value));
 }
 
@@ -2471,6 +2474,7 @@ function mountTerminal(tab: TerminalTab) {
   }
 
   tab.terminal.open(container);
+  tab.disposables.push(bindTerminalPreferences(tab.terminal, terminalSettings.value.preferences));
   tab.mounted = true;
   tab.disposables.push(attachTerminalPasteHandler(container, (value) => sendPastedTextToTerminal(value, tab)));
   tab.disposables.push(

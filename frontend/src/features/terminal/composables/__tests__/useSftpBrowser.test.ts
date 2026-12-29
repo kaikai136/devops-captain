@@ -90,19 +90,19 @@ describe('useSftpBrowser', () => {
     const link = { href: '', download: '', click, remove: vi.fn() };
     vi.stubGlobal('window', {});
     vi.stubGlobal('document', { createElement: () => link, body: { appendChild: vi.fn() } });
-    const createUrl = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:test');
-    vi.useFakeTimers();
     try {
       const fetcher = vi.fn().mockResolvedValue(new Response('hello'));
       const { browser } = createBrowser(createApi(), { fetcher });
       await browser.downloadFiles([alphaEntry]);
-      expect(fetcher).toHaveBeenCalled();
+      expect(fetcher).not.toHaveBeenCalled();
+      expect(link.href).toBe('/download/raw/');
+      expect(browser.transferRecords.value[0].browserManaged).toBe(true);
       expect(click).toHaveBeenCalledOnce();
       expect(link.download).toBe('alpha.txt');
       expect(browser.transferRecords.value[0].status).toBe('success');
       expect(browser.error.value).toBe('');
     } finally {
-      vi.clearAllTimers(); vi.useRealTimers(); createUrl.mockRestore(); vi.unstubAllGlobals();
+      vi.unstubAllGlobals();
     }
   });
   beforeEach(() => clearSftpFileClipboard());

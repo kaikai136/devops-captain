@@ -11,6 +11,7 @@ from .files import (
     terminal_file_properties_update,
     terminal_file_rename,
     terminal_file_upload,
+    terminal_file_upload_chunk,
 )
 from .monitoring import terminal_monitor
 from .recordings import terminal_rdp_recording, terminal_session_recording
@@ -40,6 +41,7 @@ __all__ = [
     "terminal_file_properties_update",
     "terminal_file_rename",
     "terminal_file_upload",
+    "terminal_file_upload_chunk",
     "terminal_file_audits",
     "terminal_monitor",
     "terminal_quick_command_detail",

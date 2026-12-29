@@ -104,6 +104,12 @@ EXPECTED_HTTP_ROUTES = [
         "view",
     ),
     (
+        "web-terminal/hosts/<int:host_id>/files/upload/chunk/",
+        None,
+        "terminal_file_upload_chunk",
+        "view",
+    ),
+    (
         "web-terminal/hosts/<int:host_id>/files/create-file/",
         None,
         "terminal_file_create_file",

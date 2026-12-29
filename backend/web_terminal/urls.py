@@ -28,6 +28,7 @@ urlpatterns = [
     path("web-terminal/hosts/<int:host_id>/files/content/", views.terminal_file_content),
     path("web-terminal/hosts/<int:host_id>/files/content/update/", views.terminal_file_content_update),
     path("web-terminal/hosts/<int:host_id>/files/upload/", views.terminal_file_upload),
+    path("web-terminal/hosts/<int:host_id>/files/upload/chunk/", views.terminal_file_upload_chunk),
     path("web-terminal/hosts/<int:host_id>/files/create-file/", views.terminal_file_create_file),
     path("web-terminal/hosts/<int:host_id>/files/create-directory/", views.terminal_file_create_directory),
     path("web-terminal/hosts/<int:host_id>/files/create-symlink/", views.terminal_file_create_symlink),

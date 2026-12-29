@@ -1,0 +1,116 @@
+.system-settings-page .terminal-preferences {
+  max-width: 900px;
+  grid-template-columns: minmax(0, 1fr);
+  font-size: 13px;
+}
+.terminal-preference-tabs {
+  display: flex;
+  gap: 22px;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--ui-border);
+}
+.system-settings-page .terminal-preference-tabs button {
+  flex: none;
+  background: transparent;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  padding: 0 2px 10px;
+  color: var(--ui-muted-foreground);
+  font: inherit;
+  cursor: pointer;
+}
+.system-settings-page .terminal-preference-tabs button:is(:hover, [aria-pressed=true]) {
+  color: var(--ui-primary);
+  border-color: currentColor;
+}
+.terminal-display {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+}
+.terminal-display .theme-heading,
+.terminal-display .theme-tools,
+.terminal-display .color-grid label {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.terminal-display .theme-heading { justify-content: space-between; }
+.terminal-display .theme-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  padding: 4px;
+  margin: -4px;
+}
+.terminal-display .theme-grid.expanded { max-height: 264px; overflow-y: auto; }
+.system-settings-page .terminal-display .theme-grid button {
+  display: grid !important;
+  justify-items: start;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px;
+  padding: 9px 11px;
+  min-height: 56px;
+  border: 1px solid var(--ui-border);
+  border-radius: 7px;
+  text-align: left;
+  cursor: pointer;
+  font-family: inherit;
+}
+.terminal-display .theme-grid button span {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 600;
+}
+.terminal-display .theme-grid button:is(:focus-visible, :hover, [aria-pressed=true]) {
+  outline: 2px solid var(--ui-primary);
+  outline-offset: 1px;
+}
+.terminal-display .theme-grid i { display: flex; gap: 6px; grid-column: 1 / -1; }
+.terminal-display .theme-grid b { width: 12px; height: 12px; border-radius: 50%; }
+.terminal-display .color-grid {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(auto-fit, minmax(108px, 1fr));
+}
+.terminal-display .color-grid input { width: 32px; border: 0; padding: 0; cursor: pointer; }
+.terminal-display .shell-preview {
+  padding: 14px 18px;
+  border-radius: 7px;
+  overflow-wrap: anywhere;
+  margin: 2px 0 8px;
+}
+.shell-preview i { display: inline-block; width: 1ch; height: 1em; vertical-align: text-bottom; }
+.shell-preview .bar { width: 2px; }
+.shell-preview .underline { height: 2px; }
+@media (prefers-reduced-motion: no-preference) {
+  .shell-preview .blink { animation: terminal-preview-blink 1.2s steps(2, jump-none) infinite; }
+}
+@keyframes terminal-preview-blink { 50% { opacity: 0; } }
+.system-settings-page .terminal-preferences .terminal-options {
+  display: grid;
+  gap: 0;
+  padding: 0;
+  border-block: 1px solid var(--ui-border);
+}
+.terminal-options > label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 56px;
+}
+.terminal-options > label + label { border-top: 1px solid var(--ui-border); }
+.system-settings-page .terminal-options :is(.el-select, .el-input-number, .line-slider) { width: min(58%, 210px); }
+.system-settings-page .terminal-options .el-input-number .el-input__inner { text-align: center; }
+.terminal-options .line-slider { display: flex; align-items: center; gap: 18px; font-variant-numeric: tabular-nums; }
+.terminal-options .el-slider__button { width: 14px; height: 14px; }
+@container settings-content (max-width: 650px) {
+  .terminal-display .theme-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .terminal-preference-tabs { gap: 16px; }
+}

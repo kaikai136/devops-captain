@@ -52,18 +52,56 @@ export function listTerminalDownloadFiles(hostId: number, payload: unknown, opti
   return apiPost<TerminalFileListResponse>(`${terminalBaseUrl}/hosts/${hostId}/files/list-download/`, payload, options);
 }
 
-export function uploadTerminalFile(
+const uploadChunkBytes = 8 * 1024 * 1024;
+
+export interface UploadOptions extends RequestInit {
+  beforeChunk?: () => Promise<void>;
+  onProgress?: (written: number, total: number) => void;
+}
+
+export async function uploadTerminalFile(
   hostId: number,
   payload: { directory: string; filename: string; relativePath: string; file: File },
-  options: RequestInit = {},
+  options: UploadOptions = {},
 ) {
+  const { beforeChunk, onProgress, ...request } = options;
+  const { file, directory, filename, relativePath } = payload;
+  const url = `${terminalBaseUrl}/hosts/${hostId}/files/upload/`;
+  if (file.size > uploadChunkBytes) {
+    const endpoint = url + 'chunk/';
+    let { token } = await apiPost<{ token: string }>(endpoint, {
+      action: 'init', directory, filename, relativePath, size: file.size,
+    }, request);
+    try {
+      let offset = 0;
+      let protocol = '';
+      while (offset < file.size) {
+        await beforeChunk?.();
+        const end = Math.min(offset + uploadChunkBytes, file.size);
+        const chunk = new FormData();
+        chunk.set('action', 'write');
+        chunk.set('token', token);
+        chunk.set('file', file.slice(offset, end), filename);
+        const result = await apiPostForm<{ token?: string; size: number; protocol: string }>(endpoint, chunk, request);
+        if (result.size !== end || (end < file.size && !result.token)) throw new Error('远端分片确认失败');
+        token = result.token ?? token;
+        protocol = result.protocol;
+        offset = end;
+        onProgress?.(offset, file.size);
+      }
+      return { protocol, size: offset };
+    } catch (error) {
+      await apiPost(endpoint, { action: 'cancel', token }).catch(() => undefined);
+      throw error;
+    }
+  }
   const body = new FormData();
   body.set('directory', payload.directory);
   body.set('filename', payload.filename);
   body.set('relativePath', payload.relativePath);
   body.set('file', payload.file, payload.filename || payload.file.name);
   return apiPostForm<{ protocol: string; size?: number; path?: string }>(
-    `${terminalBaseUrl}/hosts/${hostId}/files/upload/`, body, options,
+    url, body, request,
   );
 }
 

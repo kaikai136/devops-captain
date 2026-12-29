@@ -16,11 +16,9 @@ spec:
         app: devops-tools-web
     spec:
       # Keep the local CA on the same node across Pod replacements.
-      nodeSelector:
-        kubernetes.io/hostname: REPLACE_WITH_NODE_NAME
       containers:
         - name: frontend
-          image: registry.cn-beijing.aliyuncs.com/kaikai136/devops-tools-frontend:v5.0.0
+          image: registry.cn-beijing.aliyuncs.com/kaikai136/devops-tools-frontend:latest
           ports:
             - containerPort: 80
           volumeMounts:
@@ -40,7 +38,7 @@ spec:
               cpu: 500m
               memory: 256Mi
         - name: caddy
-          image: caddy:2-alpine
+          image: registry.cn-beijing.aliyuncs.com/kaikai136/caddy:2-alpine
           env:
             - name: DOMAIN
               valueFrom:

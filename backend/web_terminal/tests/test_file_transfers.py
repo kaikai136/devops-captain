@@ -1,4 +1,6 @@
 from contextlib import nullcontext
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
@@ -178,6 +180,43 @@ class MultipartUploadApiTests(TestCase):
             private_ip="10.0.0.20",
             login_user="root",
         )
+
+    def test_chunk_upload_commits_only_after_final_block(self):
+        url = f'/api/web-terminal/hosts/{self.host.pk}/files/upload/chunk/'
+        with TemporaryDirectory() as directory:
+            target = Path(directory) / 'report.bin'
+            target.write_bytes(b'old')
+            sftp = MagicMock()
+            sftp.stat.side_effect = lambda path: Path(path).stat()
+            sftp.lstat.side_effect = lambda path: Path(path).lstat()
+            sftp.posix_rename.side_effect = lambda src, dst: Path(src).replace(dst)
+            sftp.remove.side_effect = lambda path: Path(path).unlink()
+
+            def open_remote(path, mode):
+                handle = open(path, 'xb' if mode == 'wx' else mode)
+                handle.set_pipelined = MagicMock()
+                return handle
+
+            sftp.open.side_effect = open_remote
+            with patch('web_terminal.services.chunk_upload.borrow_sftp_client', return_value=nullcontext((None, sftp, False))), patch(
+                'web_terminal.services.chunk_upload.write_ssh', side_effect=OSError('SSH unavailable')
+            ):
+                def send(token, data):
+                    return self.client.post(url, {'action': 'write', 'token': token, 'file': SimpleUploadedFile('report.bin', data)})
+
+                init = dict(action='init', directory=Path(directory).as_posix(), filename=target.name, size=6)
+                token = self.client.post(url, init).json()['token']
+                first = send(token, b'abc').json()
+                self.assertEqual(first['size'], 3)
+                self.assertEqual(target.read_bytes(), b'old')
+                self.assertEqual(send(token, b'abc').status_code, 400)
+                self.assertEqual(send(first['token'], b'def').json()['size'], 6)
+                self.assertEqual(target.read_bytes(), b'abcdef')
+                token = self.client.post(url, init).json()['token']
+                part = send(token, b'xyz').json()
+                self.assertTrue(self.client.post(url, {'action': 'cancel', 'token': part['token']}).json()['canceled'])
+                self.assertEqual(list(Path(directory).iterdir()), [target])
+                self.assertEqual(target.read_bytes(), b'abcdef')
 
     def test_upload_endpoint_prefers_multipart_stream_and_records_audit(self):
         uploaded = SimpleUploadedFile("report.txt", b"stream-me", content_type="text/plain")

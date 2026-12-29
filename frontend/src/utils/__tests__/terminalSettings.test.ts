@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { terminalAppearance, themes } from '../../features/terminal/themes/terminalAppearance';
 
 import {
   createDefaultTerminalSettings,
@@ -7,6 +8,21 @@ import {
 } from '../terminalSettings';
 
 describe('terminal settings utilities', () => {
+  it('maps every terminal palette to 19 color channels and keeps appearance modes independent', () => {
+    expect(Object.keys(themes)).toHaveLength(208);
+    for (const palette of Object.values(themes)) {
+      expect(palette).toHaveLength(19);
+      expect(palette.every(color => /^#[0-9a-f]{6}$/i.test(color))).toBe(true);
+    }
+    const { preferences } = normalizeTerminalSettings({
+      preferences: { lightTheme: 'GitHub Light', darkTheme: 'Nord', lineHeight: 150, cursorBlink: false },
+    });
+    expect(terminalAppearance(preferences, false).theme?.background).toBe(themes['GitHub Light'][0]);
+    expect(terminalAppearance(preferences, true)).toMatchObject({
+      theme: { background: themes.Nord[0], brightWhite: themes.Nord[18] }, lineHeight: 1.5, cursorBlink: false,
+    });
+  });
+
   it('normalizes missing terminal settings with current defaults', () => {
     expect(normalizeTerminalSettings({})).toEqual(createDefaultTerminalSettings());
   });

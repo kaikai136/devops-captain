@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import Guacamole from 'guacamole-common-js';
+import { acceptPaste, bindTerminalPreferences } from '../../features/terminal/themes/terminalAppearance';
 import { FitAddon } from '@xterm/addon-fit';
 import { SearchAddon } from '@xterm/addon-search';
 import { Terminal } from '@xterm/xterm';
@@ -295,6 +296,7 @@ function connectSsh(selectedHost: TerminalHost) {
   }
 
   terminal.open(terminalRef.value);
+  terminalDisposables.push(bindTerminalPreferences(terminal, terminalSettings.value.preferences));
   terminalDisposables.push(terminal.onData((data) => {
     if (status.value === 'closed' || status.value === 'error') {
       if (data.includes('\r')) reconnectSshSession();
@@ -436,6 +438,7 @@ function sendTextToTerminal(value: string) {
 }
 
 function sendPastedTextToTerminal(value: string) {
+  if (!acceptPaste(value, terminalSettings.value.preferences)) return;
   sendTextToTerminal(normalizeTerminalPasteText(value));
 }
 

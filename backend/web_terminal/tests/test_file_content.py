@@ -22,6 +22,21 @@ BASELINE_HASH = sha256(b"old").hexdigest()
 
 
 class FileContentApiTests(TestCase):
+    async def test_asgi_download_pulls_only_requested_blocks(self):
+        from web_terminal.api.files import async_download_stream
+
+        reads = []
+
+        def blocks():
+            for index in range(4097):
+                reads.append(index)
+                yield bytes(1024 * 1024)
+
+        stream = async_download_stream(blocks())
+        self.assertEqual(len(await anext(stream)), 1024 * 1024)
+        self.assertEqual(reads, [0])
+        await stream.aclose()
+
     def setUp(self):
         self.user = get_user_model().objects.create_superuser(username="file-editor", password="pass")
         self.client.force_login(self.user)

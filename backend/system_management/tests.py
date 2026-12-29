@@ -1216,6 +1216,17 @@ class SystemSettingsApiTests(TestCase):
             },
         )
 
+    def test_terminal_settings_preserve_preferences_and_validate_palette(self):
+        colors = ['#123456'] * 19
+        prefs = {'darkTheme': '自定义 · 夜间', 'customThemes': {'自定义 · 夜间': colors}, 'lineHeight': 140}
+        payload = {'key': 'terminal_settings', 'value': {'preferences': prefs}}
+        response = self.client.post('/api/system/settings/', data=payload, content_type='application/json')
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(response.json()['value']['preferences'], prefs)
+        colors[0] = 'invalid'
+        response = self.client.put('/api/system/settings/terminal_settings/', data=payload, content_type='application/json')
+        self.assertEqual(response.status_code, 400)
+
     def test_terminal_settings_rejects_invalid_numeric_values(self):
         for field, value in {
             "sshConnectTimeoutSeconds": 0,

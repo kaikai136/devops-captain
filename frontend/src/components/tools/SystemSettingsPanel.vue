@@ -14,6 +14,8 @@ import { createSystemSetting, getSystemSettingOrNull, updateSystemSetting } from
 import { createDefaultTerminalSettings, normalizeTerminalSettings } from '../../utils/terminalSettings';
 import { buildUiThemePalette, normalizeHexColor, normalizeUiThemeConfig, uiThemePresetOptions } from '../../utils/uiTheme';
 import AppIcon from '@shared/components/AppIcon.vue';
+import TerminalDisplay from '../../features/terminal/components/TerminalDisplay.vue';
+import '../../styles/tools/terminal-preferences.css';
 import WatermarkOverlay from '@shared/components/WatermarkOverlay.vue';
 import type { AuthSessionConfig, LogRetentionConfig, TerminalSettingsConfig } from '../../types';
 
@@ -34,7 +36,6 @@ const defaultLogRetention: LogRetentionConfig = {
   rdpRecordingEnabled: false,
   rdpRecordingDays: 30,
 };
-const defaultTerminalSettings = createDefaultTerminalSettings();
 
 const {
   siteIdentityDraft,
@@ -80,7 +81,7 @@ const settingsTabs: Array<{ key: SettingsTabKey; label: string; title: string; s
   { key: 'logRetention', label: '日志保留', title: '日志保留', subtitle: '统一管理审计日志和 RDP 录像留存', icon: 'rows' },
   { key: 'securityScan', label: '安全扫描', title: '安全扫描', subtitle: '在线漏洞源访问开关', icon: 'shield' },
   { key: 'watermark', label: '水印', title: '水印配置', subtitle: '水印模板与应用页面', icon: 'image' },
-  { key: 'terminal', label: '终端', title: '终端设置', subtitle: 'Web SSH 连接、保活、显示默认值与批量执行', icon: 'terminal' },
+  { key: 'terminal', label: '终端', title: '终端设置', subtitle: '保存后应用于新打开的 Web SSH 终端。', icon: 'terminal' },
 ];
 
 const activeTab = ref<SettingsTabKey>('system');
@@ -104,7 +105,8 @@ const securityScanSettingExists = ref(false);
 const securityScanLoading = ref(false);
 const securityScanSaving = ref(false);
 const securityScanMessage = ref('');
-const terminalSettingsDraft = ref<TerminalSettingsConfig>({ ...defaultTerminalSettings });
+const terminalSettingsDraft = ref<TerminalSettingsConfig>(createDefaultTerminalSettings());
+const terminalTab = ref('显示');
 const terminalSettingsSettingExists = ref(false);
 const terminalSettingsLoading = ref(false);
 const terminalSettingsSaving = ref(false);
@@ -470,6 +472,10 @@ async function saveTerminalSettingsSetting() {
       ? await updateSystemSetting(TERMINAL_SETTINGS_SETTING_KEY, payload)
       : await createSystemSetting(payload);
     terminalSettingsSettingExists.value = true;
+    if (!setting.value || typeof setting.value !== 'object' || !('preferences' in setting.value)) {
+      terminalSettingsMessage.value = '连接参数已保存。当前后端未保存终端偏好，请更新并重启后端后再次保存。';
+      return;
+    }
     terminalSettingsDraft.value = normalizeTerminalSettings(setting.value);
     terminalSettingsMessage.value = '终端设置已保存';
   } catch (error) {
@@ -480,7 +486,7 @@ async function saveTerminalSettingsSetting() {
 }
 
 function resetTerminalSettingsDraft() {
-  terminalSettingsDraft.value = { ...defaultTerminalSettings };
+  terminalSettingsDraft.value = createDefaultTerminalSettings();
   terminalSettingsMessage.value = '';
 }
 
@@ -837,9 +843,23 @@ onMounted(() => {
           </div>
         </section>
 
-        <section v-else-if="activeTab === 'terminal'" class="settings-section single">
+        <section v-else-if="activeTab === 'terminal'" class="settings-section single terminal-preferences">
+          <nav class="terminal-preference-tabs" aria-label="终端设置分类">
+            <button v-for="item in ['显示', '输入与剪贴板', '行为', '连接与保活', '自动化']" :key="item"
+              type="button" :aria-pressed="terminalTab === item" @click="terminalTab = item">{{ item }}</button>
+          </nav>
+          <TerminalDisplay v-if="terminalTab === '显示'" v-model="terminalSettingsDraft.preferences"
+            v-model:font-size="terminalSettingsDraft.defaultFontSize" :disabled="!canSave || currentLoading || currentBusy" />
           <div class="terminal-settings-groups">
-            <section>
+            <section v-if="terminalTab === '输入与剪贴板'" class="terminal-options">
+              <label>选中文本自动复制<el-switch v-model="terminalSettingsDraft.preferences.copyOnSelect" /></label>
+              <label>粘贴多行文本前确认<el-switch v-model="terminalSettingsDraft.preferences.confirmMultiline" /></label>
+            </section>
+            <section v-if="terminalTab === '行为'" class="terminal-options">
+              <label>输入时滚动到底部<el-switch v-model="terminalSettingsDraft.preferences.scrollOnInput" /></label>
+              <label>平滑滚动<el-switch v-model="terminalSettingsDraft.preferences.smoothScroll" /></label>
+            </section>
+            <section v-if="terminalTab === '连接与保活'">
               <h4>连接握手</h4>
               <div class="settings-field-grid terminal-settings-field-grid">
                 <el-form-item label="SSH 连接超时秒数">
@@ -860,7 +880,7 @@ onMounted(() => {
               </div>
             </section>
 
-            <section>
+            <section v-if="terminalTab === '连接与保活'">
               <h4>会话保活</h4>
               <div class="settings-field-grid terminal-settings-field-grid">
                 <el-form-item label="SSH Keepalive 间隔秒数">
@@ -875,7 +895,7 @@ onMounted(() => {
               </div>
             </section>
 
-            <section>
+            <section v-if="terminalTab === '自动化'">
               <h4>读取与命令</h4>
               <div class="settings-field-grid terminal-settings-field-grid">
                 <el-form-item label="初始读取超时秒数">
@@ -896,7 +916,7 @@ onMounted(() => {
               </div>
             </section>
 
-            <section>
+            <section v-if="terminalTab === '自动化'">
               <h4>启动辅助</h4>
               <div class="settings-field-grid terminal-settings-field-grid">
                 <el-form-item label="CWD Hook 回显抑制 ms">
@@ -911,8 +931,8 @@ onMounted(() => {
               </div>
             </section>
 
-            <section>
-              <h4>显示默认</h4>
+            <section v-if="terminalTab === '行为'">
+              <h4>窗口与滚屏</h4>
               <div class="settings-field-grid terminal-settings-field-grid">
                 <el-form-item label="默认列数">
                   <el-input-number v-model="terminalSettingsDraft.defaultCols" :disabled="!canSave" :min="40" :max="300" />
@@ -920,16 +940,13 @@ onMounted(() => {
                 <el-form-item label="默认行数">
                   <el-input-number v-model="terminalSettingsDraft.defaultRows" :disabled="!canSave" :min="10" :max="120" />
                 </el-form-item>
-                <el-form-item label="默认字号">
-                  <el-input-number v-model="terminalSettingsDraft.defaultFontSize" :disabled="!canSave" :min="10" :max="24" />
-                </el-form-item>
                 <el-form-item label="滚屏行数">
                   <el-input-number v-model="terminalSettingsDraft.scrollbackLines" :disabled="!canSave" :min="100" :max="50000" />
                 </el-form-item>
               </div>
             </section>
 
-            <section>
+            <section v-if="terminalTab === '自动化'">
               <h4>批量执行</h4>
               <div class="settings-field-grid terminal-settings-field-grid">
                 <el-form-item label="最大主机数">

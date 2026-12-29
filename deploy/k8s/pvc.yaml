@@ -2,7 +2,7 @@ apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
   name: devops-tools-runtime-pvc
-  namespace: devops-tools
+  namespace: cockpit
 spec:
   storageClassName: nfs-client
   accessModes:

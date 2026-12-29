@@ -125,14 +125,13 @@ function handleOpenChange(open: boolean) {
                 </el-select>
                 <p v-if="props.errors.group" class="host-field-error">{{ props.errors.group }}</p>
               </div>
-              <label class="host-horizontal-field required">
+              <label class="host-horizontal-field">
                 <span>节点名称</span>
-                <el-input v-model="name" :class="{ invalid: props.errors.name }" placeholder="例如：生产环境 Web-01" autofocus />
-                <p v-if="props.errors.name" class="host-field-error">{{ props.errors.name }}</p>
+                <el-input v-model="name" :placeholder="privateIp.trim() || '选填，默认使用主机 IP'" />
               </label>
               <label class="host-horizontal-field required">
                 <span>主机 IP</span>
-                <el-input v-model="privateIp" :class="{ invalid: props.errors.privateIp }" placeholder="例如：192.168.1.10" />
+                <el-input v-model="privateIp" :class="{ invalid: props.errors.privateIp }" placeholder="例如：192.168.1.10" autofocus />
                 <p v-if="props.errors.privateIp" class="host-field-error">{{ props.errors.privateIp }}</p>
               </label>
               <div class="host-horizontal-field required">

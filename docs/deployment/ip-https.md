@@ -148,8 +148,7 @@ printf '%s\n' "$IMAGE_REPO/devops-tools-backend:$IMAGE_TAG" "$IMAGE_REPO/devops-
 首次部署复制以下文件，后续升级编辑已经使用的本地副本。
 
 ```bash
-cp deploy/k8s/app-config.secret.example deploy/k8s/app-config.local.yaml
-
+# 生成密钥
 python3 -c 'import secrets; print(secrets.token_urlsafe(64))'
 ```
 

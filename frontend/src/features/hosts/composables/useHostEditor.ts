@@ -24,7 +24,7 @@ export interface ManagedHostForm {
   verified: boolean;
 }
 
-export type HostFormErrors = Partial<Record<'group' | 'name' | 'privateIp' | 'os' | 'port', string>>;
+export type HostFormErrors = Partial<Record<'group' | 'privateIp' | 'os' | 'port', string>>;
 
 export interface HostMoveForm {
   hostId: number | null;
@@ -162,7 +162,7 @@ export function useHostEditor({
       showToast('分组创建失败', '未返回默认分组。');
       return;
     }
-    hostForm.value = emptyHostForm(targetGroup, managedHosts.value.length + 10);
+    hostForm.value = emptyHostForm(targetGroup);
     hostFormErrors.value = {};
     hostDialog.value = { mode: 'create', hostId: null };
   }
@@ -197,9 +197,8 @@ export function useHostEditor({
     if (!hostForm.value.group) {
       errors.group = '请选择主机分组。';
     }
-    if (!hostForm.value.name.trim() || !hostForm.value.privateIp.trim()) {
-      if (!hostForm.value.name.trim()) errors.name = '请输入节点名称。';
-      if (!privateIp) errors.privateIp = '请输入主机 IP。';
+    if (!privateIp) {
+      errors.privateIp = '请输入主机 IP。';
     } else if (!isIPv4Address(privateIp)) {
       errors.privateIp = '请输入正确的主机 IP。';
     }
@@ -221,7 +220,7 @@ export function useHostEditor({
 
     const payload = {
       ...hostForm.value,
-      name: hostForm.value.name.trim(),
+      name: hostForm.value.name.trim() || hostForm.value.privateIp.trim(),
       publicIp: hostForm.value.publicIp.trim() || null,
       privateIp: hostForm.value.privateIp.trim(),
       loginUser: hostForm.value.loginUser.trim(),
@@ -371,9 +370,9 @@ function isIPv4Address(value: string) {
   );
 }
 
-function emptyHostForm(group: number | null = null, sequence = 10): ManagedHostForm {
+function emptyHostForm(group: number | null = null): ManagedHostForm {
   return {
-    name: `host-${sequence}`,
+    name: '',
     group,
     credential: null,
     publicIp: '',

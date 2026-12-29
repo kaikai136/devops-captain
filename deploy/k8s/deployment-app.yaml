@@ -19,7 +19,7 @@ spec:
       #   kubernetes.io/hostname: k8svip-161
       containers:
         - name: backend
-          image: registry.cn-beijing.aliyuncs.com/kaikai136/devops-tools-backend:v5.0.0
+          image: registry.cn-beijing.aliyuncs.com/kaikai136/devops-tools-backend:latest
           env:
             - name: FIERFLY_URL
               value: http://127.0.0.1:3002
@@ -58,7 +58,7 @@ spec:
               cpu: '2'
               memory: 2Gi
         - name: transfer-worker
-          image: registry.cn-beijing.aliyuncs.com/kaikai136/devops-tools-backend:v5.0.0
+          image: registry.cn-beijing.aliyuncs.com/kaikai136/devops-tools-backend:latest
           args:
             - transfer-worker
           env:

@@ -3,6 +3,8 @@ import re
 from functools import wraps
 from urllib.parse import quote
 
+from asgiref.sync import sync_to_async
+from django.core.handlers.asgi import ASGIRequest
 from django.http import HttpResponse, StreamingHttpResponse
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
@@ -31,6 +33,7 @@ from ..services import (
 from .common import terminal_permission_required
 from ..services.errors import TerminalFileChangedError
 from ..services.file_operations import FileOperationError
+from ..services.chunk_upload import handle_upload_chunk
 
 
 def with_terminal_host(view_func):
@@ -130,6 +133,16 @@ def terminal_file_download_attachment(request, host):
     return file_content_response(request, host)
 
 
+async def async_download_stream(stream):
+    # Django materializes synchronous iterators under ASGI. Pull one block per send.
+    read = sync_to_async(next)
+    try:
+        while (chunk := await read(stream, None)) is not None:
+            yield chunk
+    finally:
+        await sync_to_async(stream.close)()
+
+
 def file_content_response(request, host, *, preview=False):
     requested_path = str(request.query_params.get("path", ""))
     requested_protocol = str(request.query_params.get("protocol", "auto"))
@@ -173,10 +186,10 @@ def file_content_response(request, host, *, preview=False):
         )
         response = HttpResponse(content, content_type="application/octet-stream")
     else:
-        response = StreamingHttpResponse(
-            audited_download_stream(content, host=host, user=request.user, path=path, protocol=protocol),
-            content_type="application/octet-stream",
-        )
+        stream = audited_download_stream(content, host=host, user=request.user, path=path, protocol=protocol)
+        if isinstance(request._request, ASGIRequest):
+            stream = async_download_stream(stream)
+        response = StreamingHttpResponse(stream, content_type="application/octet-stream")
     if preview:
         mime = mimetypes.guess_type(filename)[0] or "application/octet-stream"
         response["Content-Type"] = mime
@@ -240,6 +253,13 @@ def terminal_file_content_update(request, host):
             protocol="auto", status="failed", error_message=str(error) or error.__class__.__name__,
         )
         return bad_request("文件保存失败")
+
+
+@api_view(["POST"])
+@terminal_permission_required
+@with_terminal_host
+def terminal_file_upload_chunk(request, host):
+    return Response(handle_upload_chunk(host, request.user, request.data, request.FILES.get("file")))
 
 
 @api_view(["POST"])

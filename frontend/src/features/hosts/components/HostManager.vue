@@ -877,9 +877,8 @@ function hostPlatformType(value: string | null | undefined) {
           <aside class="host-quick-command-sidebar">
             <nav class="host-quick-command-categories" aria-label="快捷命令分类">
               <div class="host-quick-command-category-title">
-                <AppIcon name="rows" :size="17" />
                 <span>命令分类</span>
-                <em>{{ hostQuickCommandCategories.length + 1 }} 组</em>
+                <em>{{ hostQuickCommandCategories.length }} 组</em>
               </div>
               <el-menu
                 class="workspace-nav-menu host-quick-command-category-list"
@@ -915,7 +914,7 @@ function hostPlatformType(value: string | null | undefined) {
             <div class="host-quick-command-toolbar">
               <label>
                 <AppIcon name="search" :size="14" />
-                <el-input v-model="hostQuickCommandSearch" type="search" placeholder="搜索名称、分类或命令" clearable />
+                <el-input v-model="hostQuickCommandSearch" type="search" aria-label="搜索快捷命令" placeholder="搜索名称、分类或命令" clearable />
               </label>
               <span class="host-quick-command-count">{{ filteredHostQuickCommands.length }} 条</span>
               <el-button circle title="刷新" aria-label="刷新" :disabled="isHostQuickCommandLoading" @click="loadHostQuickCommands">
@@ -923,7 +922,7 @@ function hostPlatformType(value: string | null | undefined) {
               </el-button>
               <el-button type="primary" @click="openHostQuickCommandDialog()">
                 <AppIcon name="plus" :size="15" />
-                新增
+                新增命令
               </el-button>
             </div>
             <el-alert v-if="hostQuickCommandError" class="host-quick-command-error" type="error" :title="hostQuickCommandError" :closable="false" />
@@ -953,7 +952,7 @@ function hostPlatformType(value: string | null | undefined) {
                   <div class="host-quick-command-info">
                     <div class="host-quick-command-meta">
                       <strong>{{ command.name }}</strong>
-                      <span>{{ command.category }}</span>
+                      <span class="host-quick-command-tag">{{ command.category }}</span>
                       <span class="host-quick-command-state">{{ command.enabled ? '启用' : '禁用' }}</span>
                     </div>
                     <code>{{ command.command }}</code>

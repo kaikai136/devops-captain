@@ -16,12 +16,14 @@ deploy/config/*.local.conf
 /deploy/k8s/*.local.yaml
 
 # Node / Vue
+motty/
 1Panel/
 yantr/
 x-hub/
 hexhub/
 node_modules/
 dist/
+
 .vite/
 npm-debug.log*
 yarn-debug.log*

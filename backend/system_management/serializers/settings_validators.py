@@ -263,6 +263,30 @@ def validate_log_retention_value(value):
     }
 
 
+class TerminalPreferencesSerializer(serializers.Serializer):
+    lightTheme = serializers.CharField(max_length=80, required=False)
+    darkTheme = serializers.CharField(max_length=80, required=False)
+    fontFamily = serializers.CharField(max_length=80, required=False)
+    lineHeight = serializers.IntegerField(min_value=100, max_value=200, required=False)
+    cursorStyle = serializers.ChoiceField(choices=['block', 'bar', 'underline'], required=False)
+    cursorBlink = serializers.BooleanField(required=False)
+    copyOnSelect = serializers.BooleanField(required=False)
+    confirmMultiline = serializers.BooleanField(required=False)
+    scrollOnInput = serializers.BooleanField(required=False)
+    smoothScroll = serializers.BooleanField(required=False)
+    customThemes = serializers.DictField(
+        child=serializers.ListField(
+            child=serializers.RegexField(r'^#[0-9a-fA-F]{6}$'), min_length=19, max_length=19,
+        ),
+        required=False,
+    )
+
+    def validate_customThemes(self, themes):
+        if any(not name.startswith('自定义 · ') or len(name) > 80 for name in themes):
+            raise serializers.ValidationError('自定义配色名称无效')
+        return themes
+
+
 def validate_terminal_settings_value(value):
     raw = _require_setting_object(value, "终端设置")
     cleaned = {}
@@ -298,6 +322,10 @@ def validate_terminal_settings_value(value):
             maximum=maximum,
             field_label=labels[field],
         )
+    if 'preferences' in raw:
+        preferences = TerminalPreferencesSerializer(data=raw['preferences'])
+        preferences.is_valid(raise_exception=True)
+        cleaned['preferences'] = preferences.validated_data
     return cleaned
 
 

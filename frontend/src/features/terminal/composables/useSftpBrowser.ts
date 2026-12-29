@@ -11,6 +11,7 @@ import {
   renameTerminalFileEntry,
   updateTerminalFileProperties,
   uploadTerminalFile,
+  type UploadOptions,
   transferTerminalFiles,
 } from '../api/terminal';
 import type { TerminalDownloadProtocol, TerminalFileEntry, TerminalFileListResponse, TerminalFileProperties } from '../types';
@@ -34,6 +35,7 @@ export interface SftpTransferRecord {
   currentBytes: number; currentTotalBytes: number; completedFiles: number; totalFiles: number; progress: number; error: string;
   canceled: boolean; abortController: AbortController; createdAt: number; updatedAt: number;
   retryable?: boolean;
+  browserManaged?: boolean;
 }
 export interface SftpRenameState { path: string; originalName: string; draftName: string; saving: boolean; error: string }
 export interface SftpDeleteDialogState {
@@ -57,7 +59,7 @@ export interface SftpLocalDirectoryHandle {
 export interface SftpBrowserApi {
   listFiles(hostId: number, payload: { path: string }, options?: RequestInit): Promise<TerminalFileListResponse>;
   listDownloadFiles(hostId: number, payload: { path: string }, options?: RequestInit): Promise<TerminalFileListResponse>;
-  uploadFile(hostId: number, payload: { directory: string; filename: string; relativePath: string; file: File }, options?: RequestInit): Promise<{ protocol: string }>;
+  uploadFile(hostId: number, payload: { directory: string; filename: string; relativePath: string; file: File }, options?: UploadOptions): Promise<{ protocol: string }>;
   createEntry(hostId: number, endpoint: string, payload: unknown): Promise<TerminalFileProperties>;
   deleteEntry(hostId: number, payload: { path: string }): Promise<{ deleted: boolean }>;
   renameEntry(hostId: number, payload: { path: string; newName: string }): Promise<TerminalFileProperties>;
@@ -506,7 +508,14 @@ export function useSftpBrowser(options: UseSftpBrowserOptions) {
             throwIfTransferCanceled(record);
             await api.uploadFile(session.hostId, {
               directory: targetDirectory, filename: item.file.name, relativePath: item.relativePath || '', file: item.file,
-            }, transferRequestOptions(record));
+            }, {
+              ...transferRequestOptions(record),
+              beforeChunk: () => waitForTransfer(record),
+              onProgress: (written, total) => updateTransferRecord(record, {
+                currentBytes: written, currentTotalBytes: total,
+                progress: calculateTransferProgress(record.completedFiles + written / total, record.totalFiles),
+              }),
+            });
             completeTransferFile(record);
           }
         });
@@ -563,34 +572,13 @@ export function useSftpBrowser(options: UseSftpBrowserOptions) {
   async function downloadFileToBrowser(entry: TerminalFileEntry, hostId: number, record?: SftpTransferRecord) {
     await waitForTransfer(record);
     setTransferCurrentFile(record, entry.name);
-    const response = await fetcher(api.buildDownloadUrl(hostId, entry.path, downloadProtocol.value), { credentials: 'include', ...transferRequestOptions(record) });
-    if (response.status === 401) throw new ApiUnauthorizedError(await readDownloadError(response));
-    if (!response.ok) throw new Error(await readDownloadError(response));
-    const chunks: ArrayBuffer[] = [];
-    let blob: Blob;
-    if (response.body) {
-      const reader = response.body.getReader();
-      if (record) record.currentTotalBytes = Math.max(0, Number(response.headers.get('Content-Length')) || 0);
-      try {
-        while (true) {
-          await waitForTransfer(record);
-          const part = await reader.read();
-          if (part.done) break;
-          chunks.push(new Uint8Array(part.value).buffer);
-          if (record) record.currentBytes += part.value.byteLength;
-        }
-        blob = new Blob(chunks, { type: response.headers.get('Content-Type') || 'application/octet-stream' });
-      } finally { reader.releaseLock(); }
-    } else { blob = await response.blob(); await waitForTransfer(record); }
-    throwIfTransferCanceled(record);
-    const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
-    link.href = url;
-    link.download = sanitizeLocalFilename(responseFilename(response) || entry.name || 'download');
+    link.href = api.buildDownloadUrl(hostId, entry.path, downloadProtocol.value);
+    link.download = sanitizeLocalFilename(entry.name || 'download');
     document.body.appendChild(link);
     link.click();
     link.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    if (record) record.browserManaged = true;
     completeTransferFile(record);
   }
   async function downloadDirectory(entry: TerminalFileEntry, directoryHandle: SftpLocalDirectoryHandle, usedNames: Set<string>, hostId: number, record?: SftpTransferRecord) {
@@ -631,7 +619,7 @@ export function useSftpBrowser(options: UseSftpBrowserOptions) {
       abortController: new AbortController(), createdAt: now, updatedAt: now,
     };
     transferRecords.value = [record, ...transferRecords.value];
-    return record;
+    return transferRecords.value[0];
   }
   async function runTransfer(record: SftpTransferRecord, work: () => Promise<void>) {
     const session = currentSession();
@@ -822,7 +810,13 @@ async function writeResponseToDirectory(directoryHandle: SftpLocalDirectoryHandl
       if (done) break;
       if (!value) continue;
       await writable.write(value); writtenBytes += value.byteLength;
-      if (record) record.currentBytes = writtenBytes;
+      if (record) {
+        record.currentBytes = writtenBytes;
+        if (totalBytes > 0) record.progress = calculateTransferProgress(record.completedFiles + writtenBytes / totalBytes, record.totalFiles);
+      }
+    }
+    if (totalBytes > 0 && !response.headers.has('Content-Encoding') && writtenBytes !== totalBytes) {
+      throw new Error('下载文件长度不完整');
     }
     throwIfTransferCanceled(record); await writable.close();
   } catch (caught) { await writable.abort?.(); throw caught }
