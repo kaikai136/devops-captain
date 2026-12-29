@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import Guacamole from 'guacamole-common-js';
+import TerminalCompletion from '../../features/terminal/components/TerminalCompletion.vue';
 import { acceptPaste, bindTerminalPreferences } from '../../features/terminal/themes/terminalAppearance';
 import { TerminalLayoutFit } from '../../features/terminal/themes/terminalLayout';
 import { SearchAddon } from '@xterm/addon-search';
@@ -1034,7 +1035,9 @@ function rdpErrorMessage(error?: unknown) {
           <AppIcon :name="status === 'connected' ? 'circleCheck' : status === 'connecting' || status === 'loading' ? 'rotate' : 'alert'" :size="15" />
           {{ statusText }}
         </span>
-        <el-button :disabled="!host || status === 'connecting' || status === 'loading' || status === 'denied'" @click="connect">
+        <TerminalCompletion v-if="protocol === 'ssh'" :terminal="status === 'connected' ? xterm : null"
+          :host-id="containerId ? undefined : host?.id" :cwd="currentCwd" />
+        <el-button class="simple-terminal-reconnect" :disabled="!host || status === 'connecting' || status === 'loading' || status === 'denied'" @click="connect">
           <AppIcon name="rotate" :size="15" />
           重新连接
         </el-button>

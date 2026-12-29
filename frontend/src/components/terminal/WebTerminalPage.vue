@@ -2,6 +2,7 @@
 import { computed, defineAsyncComponent, markRaw, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import type { InputInstance } from 'element-plus';
 import Guacamole from 'guacamole-common-js';
+import TerminalCompletion from '../../features/terminal/components/TerminalCompletion.vue';
 import { acceptPaste, bindTerminalPreferences } from '../../features/terminal/themes/terminalAppearance';
 import { appendContainerToSocketUrl } from '../../features/hosts/api/monitoring';
 import { TerminalLayoutFit } from '../../features/terminal/themes/terminalLayout';
@@ -3502,6 +3503,12 @@ function readTerminalQuickCommandPanelCollapsed() {
               </el-button>
             </div>
           </div>
+          <TerminalCompletion
+            :terminal="!activeFileTabId && isTerminalTabReady(activeTab) ? activeTab.terminal : null"
+            :host-id="activeTab?.host.id"
+            :cwd="activeTab?.currentCwd"
+            :disabled="!!activeFileTabId || !activeTerminalSupportsSshTools"
+          />
           <el-button
             native-type="button"
             class="terminal-highlight-toggle"

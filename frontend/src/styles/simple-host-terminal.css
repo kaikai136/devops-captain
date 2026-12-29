@@ -110,7 +110,7 @@ button {
 
 .simple-host-terminal-status.connecting .app-icon,
 .simple-host-terminal-status.loading .app-icon,
-.simple-host-terminal-header button:first-of-type:not(:disabled):active .app-icon {
+.simple-host-terminal-header .simple-terminal-reconnect:not(:disabled):active .app-icon {
   animation: simple-host-terminal-spin 0.9s linear infinite;
 }
 
