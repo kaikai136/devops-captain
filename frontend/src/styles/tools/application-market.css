@@ -192,6 +192,26 @@
   font-size: 12px;
 }
 
+.market-source-row {
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid var(--el-border-color);
+  overflow-wrap: anywhere;
+}
+
+.market-source-row strong {
+  margin-right: 10px;
+}
+
+.market-source-row p {
+  margin: 10px 0;
+  color: var(--el-text-color-secondary);
+}
+
+.market-sources .el-alert {
+  margin-bottom: 12px;
+}
+
 .market-hero__actions {
   display: flex;
   flex-wrap: wrap;
@@ -520,13 +540,8 @@
 }
 
 .app-card__runtime {
-  display: flex;
   min-width: 0;
-  align-items: center;
-  gap: 7px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .runtime-dot {
@@ -644,6 +659,7 @@
 
 .market-detail-body {
   display: grid;
+  align-content: start;
   gap: 10px;
   padding: 14px;
 }

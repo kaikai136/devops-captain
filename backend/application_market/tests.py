@@ -192,6 +192,73 @@ class ApplicationMarketApiTests(TestCase):
         self.assertNotIn("rm -rf", task.plan)
         start_task.assert_called_once_with(task.id)
 
+    @patch.object(sources, "fetch_remote_json")
+    def test_static_source_is_read_only_and_keeps_last_good_index(self, fetch):
+        base = "/api/application-market/"
+        source = self.client.post(base + "sources/", {
+            "name": "example", "url": "https://example.org/store/source.json",
+        }, content_type="application/json")
+        self.assertEqual(source.status_code, 201)
+        identity = {"schemaVersion": 1, "sourceId": "example", "revision": "r1", "appCount": 1}
+        root = {**identity, "index": "source/index.json"}
+        item = {
+            "key": "nginx", "name": "Nginx", "id": "example/nginx", "categories": ["Server"],
+            "manifest": "apps/nginx.json", "latestVersion": None,
+        }
+        versions = [{"version": "beta", "architectures": ["amd64"]}]
+        fetch.side_effect = [root, {**identity, "catalog": [item]}, {**identity, **item, "versions": versions}]
+        self.client.post(base + "sources/sync/")
+        response = self.client.get(base + "apps/example.nginx/").json()
+        self.assertEqual(response["versions"], versions)
+        self.assertIsNone(response["version"])
+        self.assertEqual(response["capabilities"], [])
+        fetch.assert_called_with("https://example.org/store/source/apps/nginx.json", linked=True)
+        with self.assertRaisesMessage(ValueError, "not supported"):
+            plans.build_plan("example.nginx", "local", "install")
+        fetch.side_effect = [{**identity, **item, "versions": [{"version": "beta", "architectures": [None]}]}]
+        self.assertEqual(self.client.get(base + "apps/example.nginx/").status_code, 400)
+        fetch.side_effect = OSError("offline")
+        failed = self.client.post(base + "sources/sync/").json()["results"][0]
+        self.assertEqual(failed["error"], "offline")
+        self.assertEqual(failed["synced"], 0)
+        self.assertEqual(len(self.client.get(base + "catalog/?source=example").json()["apps"]), 1)
+        self.client.put(base + f"sources/{source.json()['id']}/", {"enabled": False}, content_type="application/json")
+        self.assertEqual(self.client.get(base + "catalog/?source=example").json()["apps"], [])
+
+    @patch.object(sources, "fetch_remote_json")
+    def test_source_management_validates_changes_and_cleans_cached_apps(self, fetch):
+        base = "/api/application-market/sources/"
+        payload = {"name": "Local", "url": "http://127.0.0.1:18787/catalog.json"}
+        created = self.client.post(base, payload, content_type="application/json")
+        self.assertEqual(created.status_code, 201)
+        self.assertEqual(self.client.post(base, payload, content_type="application/json").status_code, 400)
+        source_id = created.json()["id"]
+        url = f"{base}{source_id}/"
+        invalid = self.client.put(url, {"url": "ftp://example.org/apps"}, content_type="application/json")
+        self.assertEqual(invalid.status_code, 400)
+        ApplicationSource.objects.create(name="Other", url="https://example.org/other.json")
+        fetch.return_value = [{"appId": "demo", "name": "Demo", "category": "web"}]
+        sync = self.client.post(base + "sync/", {"sourceId": source_id}, content_type="application/json")
+        self.assertEqual(sync.json()["results"][0]["synced"], 1)
+        fetch.assert_called_once_with(payload["url"])
+        self.client.put(url, {"name": "Renamed", "enabled": False}, content_type="application/json")
+        self.assertFalse(any(app["appId"] == "demo" for app in catalog.load_catalog()))
+        self.assertTrue(ApplicationDefinition.objects.filter(source="Renamed", app_id="demo").exists())
+        self.assertEqual(self.client.delete(url).status_code, 204)
+        self.assertFalse(ApplicationDefinition.objects.filter(app_id="demo").exists())
+        self.assertTrue(ApplicationSource.objects.filter(name="Other").exists())
+
+    def test_stale_sync_cannot_overwrite_an_edited_source(self):
+        source = ApplicationSource.objects.create(name="Test", url="https://example.org/old.json")
+        other = ApplicationSource.objects.get(pk=source.pk)
+        other.url = "https://example.org/new.json"
+        other.save()
+        with patch.object(sources, "fetch_remote_json", return_value=[]):
+            self.assertTrue(sources.sync_remote_source(source)["error"])
+        source.refresh_from_db()
+        self.assertEqual(source.url, other.url)
+        self.assertIsNone(source.last_synced_at)
+
     def test_sources_endpoints_manage_and_sync_remote_sources(self):
         source = ApplicationSource.objects.create(name="remote", source_type="remote", url="https://example.invalid/apps.json")
 

@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 import json
+from http.client import HTTPException
 
+from django.db import transaction
 from django.db.models import Q
 from rest_framework import status
 from rest_framework.decorators import api_view
@@ -36,6 +38,8 @@ def catalog_view(request):
         return auth_error
     target_key = str(request.query_params.get("target", "")).strip() or None
     apps = catalog.load_catalog(target_key=target_key)
+    categories = sorted({app["category"] for app in apps})
+    source_names = sorted({app["source"] for app in apps})
     keyword = str(request.query_params.get("keyword", "")).strip().lower()
     category = str(request.query_params.get("category", "")).strip()
     source = str(request.query_params.get("source", "")).strip()
@@ -48,7 +52,7 @@ def catalog_view(request):
         apps = [app for app in apps if app["source"] == source]
     if status_filter:
         apps = [app for app in apps if app["status"] == status_filter]
-    return Response({"apps": apps, "categories": sorted({app["category"] for app in catalog.load_catalog()}), "sources": sorted({app["source"] for app in catalog.load_catalog()})})
+    return Response({"apps": apps, "categories": categories, "sources": source_names})
 
 
 @api_view(["GET"])
@@ -57,7 +61,9 @@ def app_detail(request, app_id: str):
     if auth_error:
         return auth_error
     try:
-        return Response(catalog.get_app(app_id))
+        return Response(catalog.get_app(app_id, detail=True))
+    except (OSError, HTTPException):
+        return Response({"detail": "Source manifest unavailable"}, status=502)
     except ValueError as error:
         return bad_request(error)
 
@@ -98,6 +104,28 @@ def preview(request):
         return Response(payload)
     except (TypeError, ValueError) as error:
         return bad_request(error)
+
+
+def save_source(request, source=None):
+    serializer = ApplicationSourceSerializer(source, data=request.data, partial=source is not None)
+    if not serializer.is_valid():
+        errors = next(iter(serializer.errors.values()))
+        return bad_request(errors[0])
+    with transaction.atomic():
+        if source:
+            changed_url = serializer.validated_data.get("url", source.url) != source.url
+            new_name = serializer.validated_data.get("name", source.name)
+            definitions = sources.cached_definitions(source)
+            if changed_url:
+                definitions.delete()
+                source.cached_payload = []
+                source.last_synced_at = None
+                source.last_error = ""
+            elif new_name != source.name:
+                definitions.update(source=new_name)
+        saved = serializer.save()
+        record_operation_log(request, "应用市场", "编辑应用源" if source else "添加应用源", saved.name)
+    return Response(serializer.data, status=200 if source else 201)
 
 
 @api_view(["GET", "POST"])
@@ -180,11 +208,13 @@ def task_cancel(request, task_id: int):
     return Response({"cancelRequested": True, "status": task.status})
 
 
-@api_view(["GET"])
+@api_view(["GET", "POST"])
 def source_list(request):
     auth_error = market_permission(request, "manage_sources")
     if auth_error:
         return auth_error
+    if request.method == "POST":
+        return save_source(request)
     return Response({"sources": ApplicationSourceSerializer(ApplicationSource.objects.all(), many=True).data})
 
 
@@ -193,24 +223,40 @@ def source_sync(request):
     auth_error = market_permission(request, "manage_sources")
     if auth_error:
         return auth_error
-    result = sources.sync_enabled_remote_sources()
+    if "sourceId" in request.data:
+        source_id = request.data["sourceId"]
+        if type(source_id) is not int:
+            return bad_request("应用源编号无效")
+        source, error = get_object_or_error(
+            ApplicationSource, id=source_id, enabled=True, source_type=ApplicationSource.SOURCE_REMOTE,
+            error_message="应用源不存在或已停用",
+        )
+        if error:
+            return error
+        result = [sources.sync_remote_source(source)]
+    else:
+        result = sources.sync_enabled_remote_sources()
     record_operation_log(request, "应用市场", "同步应用源", "application sources", json.dumps(result, ensure_ascii=False))
     return Response({"results": result})
 
 
-@api_view(["PUT"])
+@api_view(["PUT", "DELETE"])
+@transaction.atomic
 def source_detail(request, source_id: int):
     auth_error = market_permission(request, "manage_sources")
     if auth_error:
         return auth_error
-    source, error = get_object_or_error(ApplicationSource, id=source_id, error_message="应用源不存在")
+    source, error = get_object_or_error(
+        ApplicationSource, queryset=ApplicationSource.objects.select_for_update(), id=source_id, error_message="应用源不存在",
+    )
     if error:
         return error
-    if "enabled" in request.data:
-        source.enabled = bool(request.data.get("enabled"))
-    if "name" in request.data:
-        source.name = str(request.data.get("name") or source.name).strip()[:120] or source.name
-    if "url" in request.data:
-        source.url = str(request.data.get("url") or "").strip()
-    source.save(update_fields=["enabled", "name", "url", "updated_at"])
-    return Response(ApplicationSourceSerializer(source).data)
+    if source.source_type != ApplicationSource.SOURCE_REMOTE:
+        return bad_request("仅可管理第三方应用源")
+    if request.method == "DELETE":
+        with transaction.atomic():
+            sources.cached_definitions(source).delete()
+            source.delete()
+            record_operation_log(request, "应用市场", "删除应用源", source.name)
+        return Response(status=204)
+    return save_source(request, source)

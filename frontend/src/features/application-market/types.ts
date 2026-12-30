@@ -18,7 +18,8 @@ export interface ApplicationMarketApp {
   category: string;
   description: string;
   icon: string;
-  version: string;
+  version: string | null;
+  versions?: Array<{ version: string; architectures: string[] }>;
   source: string;
   installMode: string;
   requirements: Record<string, unknown>;

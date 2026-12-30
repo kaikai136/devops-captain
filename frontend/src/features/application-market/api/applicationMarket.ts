@@ -1,4 +1,4 @@
-import { apiGet, apiPost, apiPut } from '../../../api';
+import { apiDelete, apiGet, apiPost, apiPut } from '../../../api';
 import type {
   ApplicationMarketAction,
   ApplicationMarketApp,
@@ -72,8 +72,18 @@ export function listApplicationMarketSources() {
   return apiGet<{ sources: ApplicationMarketSource[] }>(`${baseUrl}/sources/`);
 }
 
-export function syncApplicationMarketSources() {
-  return apiPost<{ results: unknown[] }>(`${baseUrl}/sources/sync/`, {});
+export function syncApplicationMarketSources(sourceId?: number) {
+  return apiPost<{ results: Array<{ source: string; synced: number; error: string }> }>(
+    `${baseUrl}/sources/sync/`, { sourceId },
+  );
+}
+
+export function createApplicationMarketSource(payload: Pick<ApplicationMarketSource, 'name' | 'url' | 'enabled'>) {
+  return apiPost<ApplicationMarketSource>(`${baseUrl}/sources/`, payload);
+}
+
+export function deleteApplicationMarketSource(sourceId: number) {
+  return apiDelete<void>(`${baseUrl}/sources/${sourceId}/`);
 }
 
 export function updateApplicationMarketSource(sourceId: number, payload: Partial<Pick<ApplicationMarketSource, 'name' | 'url' | 'enabled'>>) {

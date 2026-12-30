@@ -4,9 +4,9 @@ import json
 from functools import lru_cache
 from pathlib import Path
 
-from application_market.models import ApplicationDefinition, ApplicationInstallation
+from application_market.models import ApplicationDefinition, ApplicationInstallation, ApplicationSource
 
-from .sources import normalize_app_definition
+from .sources import normalize_app_definition, static_versions
 
 BUILTIN_CATALOG_PATH = Path(__file__).resolve().parent.parent / "data" / "builtin_catalog.json"
 
@@ -17,9 +17,17 @@ def builtin_catalog() -> list[dict]:
     return [normalize_app_definition(item, source="builtin") for item in payload]
 
 
+def static_entries():
+    for source in ApplicationSource.objects.filter(enabled=True, source_type="remote").only("cached_payload"):
+        if isinstance(source.cached_payload, dict):
+            yield from source.cached_payload["staticApps"].values()
+
+
 def remote_catalog() -> list[dict]:
     apps = []
-    for definition in ApplicationDefinition.objects.filter(enabled=True).exclude(source="builtin"):
+    disabled = ApplicationSource.objects.filter(enabled=False, source_type="remote").values("name")
+    definitions = ApplicationDefinition.objects.filter(enabled=True).exclude(source="builtin").exclude(source__in=disabled)
+    for definition in definitions:
         apps.append(
             normalize_app_definition(
                 {
@@ -39,6 +47,7 @@ def remote_catalog() -> list[dict]:
                 source=definition.source,
             )
         )
+    apps.extend(entry["app"] for entry in static_entries())
     return apps
 
 
@@ -66,8 +75,13 @@ def load_catalog(target_key: str | None = None) -> list[dict]:
     return apps
 
 
-def get_app(app_id: str) -> dict:
+def get_app(app_id: str, *, detail=False) -> dict:
     for app in load_catalog():
         if app["appId"] == app_id:
+            if detail and app["installMode"] == "reference":
+                for entry in static_entries():
+                    if entry["app"]["appId"] == app_id:
+                        app["versions"] = static_versions(entry)
+                        break
             return app
     raise ValueError("Application not found")

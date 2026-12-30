@@ -1,3 +1,5 @@
+from urllib.parse import urlsplit
+
 from rest_framework import serializers
 
 from .models import ApplicationInstallation, ApplicationSource, ApplicationTask
@@ -7,6 +9,19 @@ class ApplicationSourceSerializer(serializers.ModelSerializer):
     sourceType = serializers.CharField(source="source_type", read_only=True)
     lastSyncedAt = serializers.DateTimeField(source="last_synced_at", read_only=True)
     lastError = serializers.CharField(source="last_error", read_only=True)
+
+    def validate(self, attrs):
+        name = attrs.get("name", getattr(self.instance, "name", ""))
+        url = attrs.get("url", getattr(self.instance, "url", ""))
+        parsed = urlsplit(url)
+        if parsed.scheme not in ("http", "https") or not parsed.hostname or parsed.username is not None or parsed.fragment:
+            raise serializers.ValidationError("请输入不含凭据和片段的 HTTP 或 HTTPS 应用源地址")
+        others = ApplicationSource.objects.exclude(pk=getattr(self.instance, "pk", None))
+        if name.lower() == "builtin" or others.filter(name__iexact=name).exists():
+            raise serializers.ValidationError("该应用源名称已被使用")
+        if others.filter(url=url).exists():
+            raise serializers.ValidationError("该应用源地址已存在")
+        return attrs
 
     class Meta:
         model = ApplicationSource

@@ -6,7 +6,9 @@ import AppIcon from '@shared/components/AppIcon.vue';
 import { errorMessage } from '@shared/utils/errors';
 import {
   cancelApplicationMarketTask,
+  createApplicationMarketSource,
   createApplicationMarketTask,
+  deleteApplicationMarketSource,
   getApplicationMarketApp,
   listApplicationMarketCatalog,
   listApplicationMarketSources,
@@ -14,6 +16,7 @@ import {
   listApplicationMarketTasks,
   previewApplicationMarketAction,
   syncApplicationMarketSources,
+  updateApplicationMarketSource,
 } from '../api/applicationMarket';
 import type {
   ApplicationMarketAction,
@@ -62,6 +65,11 @@ const apps = ref<ApplicationMarketApp[]>([]);
 const categories = ref<string[]>([]);
 const targets = ref<ApplicationMarketTarget[]>([]);
 const sourceList = ref<ApplicationMarketSource[]>([]);
+const sourcesOpen = ref(false);
+const sourceDraft = ref<Pick<ApplicationMarketSource, 'name' | 'url' | 'enabled'> | null>(null);
+const editingSource = ref<number | null>(null);
+const sourceError = ref('');
+const savingSource = ref(false);
 const tasks = ref<ApplicationMarketTask[]>([]);
 const totalTasks = ref(0);
 const selectedTargetId = ref(props.targetKey || 'local');
@@ -122,24 +130,16 @@ const capabilityStrip = computed(() => {
   ];
 });
 const configSchema = computed(() => selectedApp.value?.configSchema ?? []);
-const categoryCounts = computed(() => {
-  const counts: Record<string, number> = { all: apps.value.length };
-  apps.value.forEach((app) => {
-    counts[app.category] = (counts[app.category] || 0) + 1;
-  });
-  return counts;
-});
 const sortedApps = computed(() =>
   [...apps.value].sort((left, right) => {
     if (Boolean(left.installed) !== Boolean(right.installed)) return left.installed ? -1 : 1;
     return left.name.localeCompare(right.name);
   }),
 );
-const filteredApps = computed(() => {
+const matchingApps = computed(() => {
   const keyword = searchKeyword.value.trim().toLowerCase();
   return sortedApps.value.filter((app) => {
     if (keyword && ![app.name, app.description, app.appId, app.icon].join('\u0000').toLowerCase().includes(keyword)) return false;
-    if (categoryFilter.value && categoryFilter.value !== 'all' && app.category !== categoryFilter.value) return false;
     if (sourceFilter.value === 'builtin' && app.source !== 'builtin') return false;
     if (sourceFilter.value === 'thirdparty' && app.source === 'builtin') return false;
     if (installStatusFilter.value === 'installed' && !app.installed) return false;
@@ -147,6 +147,17 @@ const filteredApps = computed(() => {
     if (installStatusFilter.value === 'adapted' && !app.capabilities.includes('install') && !app.capabilities.includes('update')) return false;
     return true;
   });
+});
+const categoryCounts = computed(() => {
+  const counts: Record<string, number> = { all: matchingApps.value.length };
+  matchingApps.value.forEach((app) => {
+    counts[app.category] = (counts[app.category] || 0) + 1;
+  });
+  return counts;
+});
+const filteredApps = computed(() => {
+  if (!categoryFilter.value || categoryFilter.value === 'all') return matchingApps.value;
+  return matchingApps.value.filter((app) => app.category === categoryFilter.value);
 });
 const selectedAppActions = computed(() => selectedApp.value?.capabilities ?? []);
 
@@ -208,7 +219,9 @@ async function loadCatalog() {
       initialFilterResolved = true;
       if (!apps.value.some((app) => app.installed)) installStatusFilter.value = 'all';
     }
-    if (selectedApp.value) selectedApp.value = apps.value.find((app) => app.appId === selectedApp.value?.appId) ?? selectedApp.value;
+    if (selectedApp.value && selectedApp.value.installMode !== 'reference') {
+      selectedApp.value = apps.value.find((app) => app.appId === selectedApp.value?.appId) ?? selectedApp.value;
+    }
   } catch (error) {
     showToast('应用目录加载失败', errorMessage(error), 'error');
   }
@@ -218,9 +231,9 @@ async function loadSources() {
   if (!canManageSources.value) return;
   try {
     const payload = await listApplicationMarketSources();
-    sourceList.value = payload.sources;
-  } catch {
-    sourceList.value = [];
+    sourceList.value = payload.sources.filter((source) => source.sourceType === 'remote');
+  } catch (error) {
+    showToast('应用源加载失败', errorMessage(error), 'error');
   }
 }
 
@@ -245,13 +258,53 @@ async function loadTasks() {
   }
 }
 
-async function syncSources() {
+function editSource(source?: ApplicationMarketSource) {
+  editingSource.value = source?.id ?? null;
+  sourceError.value = '';
+  sourceDraft.value = { name: source?.name ?? '', url: source?.url ?? '', enabled: source?.enabled ?? true };
+}
+
+async function saveSource() {
+  if (!sourceDraft.value || savingSource.value || !canManageSources.value) return;
+  savingSource.value = true;
+  sourceError.value = '';
+  try {
+    const payload = sourceDraft.value;
+    const saved = editingSource.value
+      ? await updateApplicationMarketSource(editingSource.value, payload)
+      : await createApplicationMarketSource(payload);
+    sourceDraft.value = null;
+    if (payload.enabled) await syncSources(saved.id);
+    else await Promise.all([loadSources(), loadCatalog()]);
+  } catch (error) {
+    sourceError.value = errorMessage(error);
+  } finally {
+    savingSource.value = false;
+  }
+}
+
+function removeSource(source: ApplicationMarketSource) {
+  requestConfirm('删除应用源', '确认删除“' + source.name + '”及其缓存目录？', '确认删除', async () => {
+    try {
+      await deleteApplicationMarketSource(source.id);
+      await Promise.all([loadSources(), loadCatalog()]);
+      showToast('已删除应用源', source.name, 'success');
+    } catch (error) {
+      showToast('删除失败', errorMessage(error), 'error');
+    }
+  });
+}
+
+async function syncSources(sourceId?: number) {
   if (!canManageSources.value || isSyncingSources.value) return;
   isSyncingSources.value = true;
   try {
-    await syncApplicationMarketSources();
+    const { results } = await syncApplicationMarketSources(sourceId);
     await Promise.all([loadSources(), loadCatalog()]);
-    showToast('同步完成', '应用市场目录已刷新', 'success');
+    const failed = results.find((result) => result.error);
+    if (!results.length) showToast('暂无启用的应用源', '请先添加或启用第三方源', 'info');
+    else if (failed) showToast('同步失败', failed.source + ' · ' + failed.error, 'error');
+    else showToast('同步完成', '应用市场目录已刷新', 'success');
   } catch (error) {
     showToast('同步失败', errorMessage(error), 'error');
   } finally {
@@ -417,11 +470,46 @@ function formatDate(value: string | null) {
       <div class="market-hero__actions">
         <el-tag class="market-source-mode" type="info" effect="plain">{{ sourceSummary }}</el-tag>
         <el-button :loading="isLoading" @click="refreshAll"><AppIcon name="refresh" :size="15" />刷新状态</el-button>
-        <el-button v-if="canManageSources" :loading="isSyncingSources" @click="syncSources">
+        <el-button v-if="canManageSources" @click="sourcesOpen = true">管理应用源</el-button>
+        <el-button v-if="canManageSources" :loading="isSyncingSources" @click="syncSources()">
           <AppIcon name="download" :size="15" />同步目录
         </el-button>
       </div>
     </section>
+
+    <el-drawer v-if="canManageSources" v-model="sourcesOpen" title="管理应用源" size="min(540px, 100%)"
+      class="market-sources" @closed="sourceDraft = null" @open="loadSources">
+      <el-form v-if="sourceDraft" label-position="top" @submit.prevent="saveSource">
+        <el-form-item label="名称">
+          <el-input v-model.trim="sourceDraft.name" maxlength="80" placeholder="应用源名称" />
+        </el-form-item>
+        <el-form-item label="源地址">
+          <el-input v-model.trim="sourceDraft.url" maxlength="200" placeholder="https://example.org/source.json" />
+        </el-form-item>
+        <el-form-item><el-checkbox v-model="sourceDraft.enabled">启用并在保存后同步</el-checkbox></el-form-item>
+        <el-alert v-if="sourceError" :title="sourceError" type="error" :closable="false" />
+        <div class="popup-footer">
+          <el-button :disabled="savingSource" @click="sourceDraft = null">取消</el-button>
+          <el-button type="primary" native-type="submit" :loading="savingSource"
+            :disabled="!sourceDraft.name || !sourceDraft.url || isSyncingSources">保存</el-button>
+        </div>
+      </el-form>
+      <template v-else>
+        <el-button type="primary" :disabled="isSyncingSources" @click="editSource()">添加应用源</el-button>
+        <el-button :loading="isSyncingSources" @click="syncSources()">同步全部启用源</el-button>
+        <el-empty v-if="!sourceList.length" description="暂无第三方应用源" />
+        <section v-for="source in sourceList" :key="source.id" class="market-source-row">
+          <strong>{{ source.name }}</strong>
+          <el-tag :type="source.enabled ? 'success' : 'info'">{{ source.enabled ? '已启用' : '已停用' }}</el-tag>
+          <p>{{ source.url }}</p>
+          <p>{{ source.lastSyncedAt ? '最近同步 ' + new Date(source.lastSyncedAt).toLocaleString() : '尚未同步' }}</p>
+          <el-alert v-if="source.lastError" :title="source.lastError" type="error" :closable="false" />
+          <el-button :disabled="!source.enabled || isSyncingSources" @click="syncSources(source.id)">同步</el-button>
+          <el-button :disabled="isSyncingSources" @click="editSource(source)">编辑</el-button>
+          <el-button type="danger" plain :disabled="isSyncingSources" @click="removeSource(source)">删除</el-button>
+        </section>
+      </template>
+    </el-drawer>
 
     <section class="capabilityStrip market-capability-strip">
       <article v-for="item in capabilityStrip" :key="item.key" :class="{ ok: item.ok, warn: !item.ok }">
@@ -506,9 +594,9 @@ function formatDate(value: string | null) {
           </span>
         </div>
         <footer class="app-card__footer">
-          <span class="app-card__runtime">
+          <span class="app-card__runtime" :title="app.appId">
             <span v-if="app.installed" :class="['runtime-dot', `is-${app.status || 'unknown'}`]" />
-            {{ app.version }} · {{ app.appId }}
+            {{ app.version ?? '未指定推荐版本' }} · {{ app.appId }}
           </span>
           <el-button v-if="!app.installed && app.capabilities.includes('install')" type="primary" @click="openAndStart(app, 'install')">
             <AppIcon name="download" :size="14" />安装
@@ -553,7 +641,7 @@ function formatDate(value: string | null) {
                 <el-tag class="source-pill" effect="plain">{{ statusLabels[selectedApp.status || 'not_installed'] || selectedApp.status }}</el-tag>
               </span>
               <strong>{{ selectedApp.name }}</strong>
-              <small><code>{{ selectedApp.appId }} · {{ selectedApp.version }}</code></small>
+              <small><code>{{ selectedApp.appId }} · {{ selectedApp.version ?? '未指定推荐版本' }}</code></small>
             </div>
           </div>
         </header>
@@ -579,6 +667,12 @@ function formatDate(value: string | null) {
             </div>
           </section>
 
+          <div v-else-if="selectedApp.installMode === 'reference'" class="app-install-state">
+            <div>
+              <strong>{{ selectedApp.source }}</strong>
+              <p>此来源仅提供参考模板，暂不支持直接安装。</p>
+            </div>
+          </div>
           <div v-else class="app-install-state">
             <AppIcon name="circleCheck" :size="25" />
             <div>
@@ -594,7 +688,15 @@ function formatDate(value: string | null) {
             <h4>应用介绍</h4>
             <p>{{ selectedApp.description }}</p>
           </section>
-          <section class="market-detail-section">
+          <section v-if="selectedApp.installMode === 'reference'" class="market-detail-section">
+            <h4>版本与架构</h4>
+            <p v-if="!selectedApp.versions">应用清单加载失败，请稍后重试。</p>
+            <p v-else-if="!selectedApp.versions.length">暂无版本信息</p>
+            <p v-for="item in selectedApp.versions" :key="item.version">
+              <strong>{{ item.version }}</strong> · {{ item.architectures.join(', ') || '未指定架构' }}
+            </p>
+          </section>
+          <section v-else class="market-detail-section">
             <h4>运行要求</h4>
             <div class="market-requirements">
               <span>系统 {{ Array.isArray(selectedApp.requirements.os) ? selectedApp.requirements.os.join(', ') : 'linux' }}</span>
@@ -602,7 +704,7 @@ function formatDate(value: string | null) {
               <span>Compose {{ selectedApp.requirements.compose ? '需要' : '可选' }}</span>
             </div>
           </section>
-          <section class="market-detail-section">
+          <section v-if="selectedApp.installMode !== 'reference'" class="market-detail-section">
             <h4>配置表单</h4>
             <div v-if="configSchema.length" class="market-config-form">
               <label v-for="field in configSchema" :key="field.key">
@@ -618,7 +720,7 @@ function formatDate(value: string | null) {
             </div>
             <p v-else class="market-muted">该应用无需额外配置。</p>
           </section>
-          <section class="market-detail-section">
+          <section v-if="selectedApp.installMode !== 'reference'" class="market-detail-section">
             <h4>容器信息</h4>
             <div class="market-summary-list">
               <span v-for="container in (selectedApp.manifest.containers as string[] || [])" :key="container">{{ container }}</span>

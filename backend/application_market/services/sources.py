@@ -3,10 +3,11 @@ from __future__ import annotations
 import hashlib
 import json
 import re
-import urllib.error
 import urllib.request
-from urllib.parse import urlparse
+from http.client import HTTPException
+from urllib.parse import urljoin, urlparse
 
+from django.db import transaction
 from django.utils import timezone
 
 from application_market.models import ApplicationDefinition, ApplicationSource
@@ -113,16 +114,90 @@ def normalize_remote_catalog(payload) -> list[dict]:
     return normalized
 
 
-def fetch_remote_json(url: str):
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *args, **kwargs):
+        return None
+
+
+def fetch_remote_json(url: str, *, linked=False):
     parsed = urlparse(url)
     if parsed.scheme not in {"http", "https"}:
         raise ValueError("Only HTTP/HTTPS remote sources are supported")
     request = urllib.request.Request(url, headers={"Accept": "application/json"})
-    with urllib.request.urlopen(request, timeout=10) as response:
+    opener = urllib.request.build_opener(NoRedirect()).open if linked else urllib.request.urlopen
+    with opener(request, timeout=10) as response:
         data = response.read(MAX_REMOTE_BYTES + 1)
     if len(data) > MAX_REMOTE_BYTES:
         raise ValueError("Remote catalog is too large")
     return json.loads(data.decode("utf-8"))
+
+
+def linked_url(base: str, path: str) -> str:
+    if not isinstance(path, str) or not re.fullmatch(r"[a-zA-Z0-9_.-]+(?:/[a-zA-Z0-9_.-]+)*", path):
+        raise ValueError("Invalid relative source path")
+    if ".." in path.split("/"):
+        raise ValueError("Invalid relative source path")
+    return urljoin(base, path)
+
+
+def static_catalog(url: str, root: dict) -> dict:
+    source_id = require_text(root.get("sourceId"), "sourceId", 100)
+    if not isinstance(root.get("revision"), str) or not root["revision"].strip():
+        raise ValueError("Missing source revision")
+    index_url = linked_url(url, root["index"])
+    index = fetch_remote_json(index_url, linked=True)
+    if not isinstance(index, dict) or root.get("schemaVersion") != 1 or any(
+        index.get(key) != root.get(key) for key in ("schemaVersion", "sourceId", "revision")
+    ):
+        raise ValueError("Source index identity or revision mismatch")
+    items = index.get("catalog")
+    if not isinstance(items, list) or len(items) != index.get("appCount") or len(items) != root.get("appCount"):
+        raise ValueError("Invalid source catalog size")
+    apps = {}
+    for item in items:
+        if not isinstance(item, dict):
+            raise ValueError("Invalid source entry")
+        key = require_text(item.get("key"), "key", 120)
+        app_id = f"{source_id}.{key}".lower()
+        categories = item.get("categories")
+        if item.get("id") != f"{source_id}/{key}" or app_id in apps or not SAFE_APP_ID_RE.fullmatch(app_id):
+            raise ValueError("Invalid or duplicate source entry id")
+        if not isinstance(categories, list) or not categories:
+            raise ValueError("Invalid source categories")
+        app = normalize_app_definition({
+            "appId": app_id,
+            "name": item.get("name"),
+            "description": item.get("summary"),
+            "category": categories[0],
+        }, source=source_id)
+        preferred = item.get("latestVersion")
+        if preferred is not None and not isinstance(preferred, str):
+            raise ValueError("Invalid preferred version")
+        app.update(installMode="reference", capabilities=[], version=preferred)
+        apps[app_id] = {"app": app, "id": item["id"], "url": linked_url(index_url, item.get("manifest"))}
+    return {"staticApps": apps, "revision": index.get("revision")}
+
+
+def static_versions(entry: dict) -> list[dict]:
+    detail = fetch_remote_json(entry["url"], linked=True)
+    if not isinstance(detail, dict) or detail.get("schemaVersion") != 1 or detail.get("id") != entry["id"] or (
+        detail.get("sourceId") != entry["app"]["source"] or not isinstance(detail.get("versions"), list)
+    ):
+        raise ValueError("Invalid source manifest")
+    versions = []
+    for item in detail["versions"]:
+        if not isinstance(item, dict) or not isinstance(item.get("version"), str):
+            raise ValueError("Invalid source version")
+        architectures = item.get("architectures")
+        if not isinstance(architectures, list) or any(
+            not isinstance(arch, str) or not arch.strip() for arch in architectures
+        ):
+            raise ValueError("Invalid source architectures")
+        versions.append({
+            "version": require_text(item.get("version"), "version", 80),
+            "architectures": architectures,
+        })
+    return versions
 
 
 def checksum_definition(app: dict) -> str:
@@ -130,22 +205,40 @@ def checksum_definition(app: dict) -> str:
     return hashlib.sha256(encoded).hexdigest()
 
 
+def cached_definitions(source: ApplicationSource):
+    if not isinstance(source.cached_payload, list) or source.name == "builtin":
+        return ApplicationDefinition.objects.none()
+    ids = [item.get("appId") for item in source.cached_payload if isinstance(item, dict)]
+    return ApplicationDefinition.objects.filter(source=source.name, app_id__in=ids)
+
+
 def sync_remote_source(source: ApplicationSource) -> dict:
-    if not source.url:
-        raise ValueError("Remote source URL is required")
     try:
+        if not source.url:
+            raise ValueError("Remote source URL is required")
         payload = fetch_remote_json(source.url)
-        apps = normalize_remote_catalog(payload)
-        source.cached_payload = apps
-        source.last_error = ""
-        source.last_synced_at = timezone.now()
-        source.save(update_fields=["cached_payload", "last_error", "last_synced_at", "updated_at"])
-    except (urllib.error.URLError, TimeoutError, json.JSONDecodeError, ValueError) as error:
-        source.last_error = str(error)
-        source.save(update_fields=["last_error", "updated_at"])
-        apps = normalize_remote_catalog(source.cached_payload or [])
-    upsert_remote_definitions(apps, source_name=source.name)
-    return {"synced": len(apps), "source": source.name, "error": source.last_error}
+        if isinstance(payload, dict) and "index" in payload and "sourceId" in payload:
+            cache = static_catalog(source.url, payload)
+        else:
+            cache = normalize_remote_catalog(payload)
+        changes = {"cached_payload": cache, "last_error": "", "last_synced_at": timezone.now()}
+    except (OSError, HTTPException, ValueError) as error:
+        changes = {"last_error": str(error) or "应用源同步失败"}
+
+    # Only publish the response if the source still matches the request.
+    with transaction.atomic():
+        current = ApplicationSource.objects.filter(pk=source.pk, updated_at=source.updated_at)
+        if not current.update(**changes, updated_at=timezone.now()):
+            return {"synced": 0, "source": source.name, "error": "应用源已变更，请重新同步"}
+        count = 0
+        if "cached_payload" in changes:
+            cache = changes["cached_payload"]
+            count = len(cache["staticApps"]) if isinstance(cache, dict) else len(cache)
+            apps = cache if isinstance(cache, list) else []
+            cached_definitions(source).exclude(app_id__in=[app["appId"] for app in apps]).delete()
+            upsert_remote_definitions(apps, source_name=source.name)
+        source.refresh_from_db()
+    return {"synced": count, "source": source.name, "error": changes["last_error"]}
 
 
 def sync_enabled_remote_sources() -> list[dict]:
