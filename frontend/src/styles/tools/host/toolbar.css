@@ -126,26 +126,6 @@
   background: var(--ui-muted);
 }
 
-.terminal-action {
-  min-width: 112px;
-  background: var(--ui-primary);
-  color: #fff;
-}
-
-.terminal-icon-action {
-  width: 34px;
-  min-width: 34px;
-  border-color: transparent;
-  background: transparent;
-  color: var(--ui-primary);
-  padding: 0;
-}
-
-.terminal-icon-action:hover {
-  border-color: var(--workspace-border);
-  background: var(--workspace-hover);
-}
-
 .secondary-blue {
   background: var(--ui-primary);
 }

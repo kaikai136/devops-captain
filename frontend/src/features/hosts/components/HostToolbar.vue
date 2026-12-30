@@ -99,6 +99,15 @@ const searchModel = computed({
           <AppIcon name="chevronDown" :size="14" />
         </el-button>
         <div v-if="props.moreActionsOpen" class="host-more-menu">
+          <el-button v-if="props.canImport" text @click="emit('import')">
+            <AppIcon name="download" :size="15" />
+            <span>导入</span>
+          </el-button>
+          <el-button v-if="props.canExport" text @click="emit('export')">
+            <AppIcon name="upload" :size="15" />
+            <span>导出</span>
+          </el-button>
+          <hr v-if="(props.canImport || props.canExport) && (props.canVerify || props.canBulkExecute || props.canFilter || props.canMove || props.canDelete)" />
           <el-button v-if="props.canVerify" text :disabled="!props.selectedCount || props.selectedVerifyingCount > 0" @click="emit('verify-selected')">
             <AppIcon name="shield" :size="15" />
             <span>{{ props.selectedVerifyingCount > 0 ? '验证中' : '验证所选' }}</span>
@@ -130,12 +139,6 @@ const searchModel = computed({
           </el-button>
         </div>
       </div>
-      <el-tooltip v-if="props.canImport" content="导入" placement="bottom">
-        <el-button class="icon-only" circle aria-label="导入" @click="emit('import')"><AppIcon name="download" :size="16" /></el-button>
-      </el-tooltip>
-      <el-tooltip v-if="props.canExport" content="导出" placement="bottom">
-        <el-button class="icon-only" circle aria-label="导出" @click="emit('export')"><AppIcon name="upload" :size="16" /></el-button>
-      </el-tooltip>
       <el-tooltip content="刷新" placement="bottom">
         <el-button class="icon-only" circle aria-label="刷新" @click="emit('refresh')"><AppIcon name="refresh" :size="16" /></el-button>
       </el-tooltip>

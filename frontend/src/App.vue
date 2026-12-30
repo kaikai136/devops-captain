@@ -353,7 +353,7 @@ function handleFloatAction(command: 'theme' | 'refresh' | 'top') {
           </el-breadcrumb>
         </div>
         <div class="workspace-actions">
-          <div class="header-stats">
+          <div class="header-stats" :class="{ 'host-header-actions': activeTool === 'hosts' }">
             <template v-if="activeTool === 'auth'">
               <el-button v-if="canUsePageAction('auth', 'export')" class="header-action" size="small" plain @click="saveAuthEntries">导出</el-button>
               <el-button v-if="canUsePageAction('auth', 'import')" class="header-action" size="small" plain @click="triggerAuthImportFile">导入</el-button>
@@ -365,24 +365,24 @@ function handleFloatAction(command: 'theme' | 'refresh' | 'top') {
               <input ref="passwordImportFile" hidden type="file" accept="text/plain,application/json,.txt,.json" @change="importPasswordRecords" />
             </template>
             <template v-else-if="activeTool === 'hosts'">
-              <el-button v-if="canUsePageAction('hosts', 'export')" class="header-action" size="small" plain @click="backupHostManagement">
-                <AppIcon name="download" :size="16" />
-                <span>备份</span>
+              <el-button v-if="canUsePageAction('hosts', 'export')" class="workspace-icon-button" circle
+                title="备份主机" aria-label="备份主机" @click="backupHostManagement">
+                <AppIcon name="download" :size="18" />
               </el-button>
-              <el-button v-if="canUsePageAction('hosts', 'import')" class="header-action" size="small" plain @click="triggerHostRestoreFile">
-                <AppIcon name="upload" :size="16" />
-                <span>恢复</span>
+              <el-button v-if="canUsePageAction('hosts', 'import')" class="workspace-icon-button" circle
+                title="恢复主机" aria-label="恢复主机" @click="triggerHostRestoreFile">
+                <AppIcon name="upload" :size="18" />
               </el-button>
               <input ref="hostImportFile" hidden type="file" :accept="hostImportAccept" @change="importHostManagement" />
               <el-button
                 v-if="canUsePageAction('hosts', 'terminal')"
-                class="header-action terminal-action terminal-icon-action"
+                class="workspace-icon-button"
                 circle
                 title="Web 终端"
                 aria-label="Web 终端"
                 @click="openWebTerminal()"
               >
-                <AppIcon name="terminal" :size="20" />
+                <AppIcon name="terminal" :size="18" />
               </el-button>
             </template>
             <template v-else-if="activeTool === 'ip' && ipScanMessage">

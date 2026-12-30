@@ -273,6 +273,7 @@ const someVisibleHostsSelected = computed(() => visibleHostIds.value.some((id) =
 const selectedManagedHostCount = computed(() => selectedManagedHostIds.value.size);
 const canUseHostAnyAction = computed(() => canUseHostList.value);
 const canUseHostMoreActions = computed(() =>
+  canUseAnyPageAction('hosts', ['import', 'export']) ||
   canUsePageAction('hosts', 'verify') ||
   canUsePageAction('bulkExecution', 'execute') ||
   canUsePageAction('hosts', 'filter') ||
@@ -780,8 +781,8 @@ function hostPlatformType(value: string | null | undefined) {
         @bulk-execute-selected="openBulkExecutionForSelectedHosts"
         @move-selected="runMoveSelectedHosts"
         @delete-selected="runDeleteSelectedHosts"
-        @import="openHostTransferDialog('import')"
-        @export="openHostTransferDialog('export')"
+        @import="closeHostMoreActions(); openHostTransferDialog('import')"
+        @export="closeHostMoreActions(); openHostTransferDialog('export')"
         @refresh="loadHostManagement"
         @toggle-column-settings="toggleHostColumnSettings"
         @toggle-all-columns="toggleAllHostColumns"

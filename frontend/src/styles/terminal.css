@@ -2560,8 +2560,7 @@ input {
 }
 
 .terminal-multi-execution-toggle,
-.terminal-search-toggle,
-.terminal-highlight-toggle {
+.terminal-search-toggle {
   display: inline-grid;
   width: 28px;
   height: 24px;
@@ -2574,16 +2573,14 @@ input {
 }
 
 .terminal-multi-execution-toggle:hover:not(:disabled),
-.terminal-search-toggle:hover:not(:disabled),
-.terminal-highlight-toggle:hover {
+.terminal-search-toggle:hover:not(:disabled) {
   border-color: var(--ui-primary-border);
   background: var(--ui-primary-muted);
   color: var(--ui-primary);
 }
 
 .terminal-multi-execution-toggle:focus-visible,
-.terminal-search-toggle:focus-visible,
-.terminal-highlight-toggle:focus-visible {
+.terminal-search-toggle:focus-visible {
   outline: 2px solid var(--ui-ring);
   outline-offset: 2px;
 }
@@ -2606,13 +2603,6 @@ input {
   background: #dffcf0;
   color: #047857;
   box-shadow: 0 0 0 2px rgb(16 185 129 / 18%);
-}
-
-.terminal-highlight-toggle.active {
-  border-color: #f5b51b;
-  background: #fff4cf;
-  color: #d97706;
-  box-shadow: 0 0 0 2px rgb(245 181 27 / 18%);
 }
 
 .terminal-multi-execution-bar {

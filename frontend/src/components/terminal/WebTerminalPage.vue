@@ -108,7 +108,6 @@ interface TerminalTab {
   sessionId: string | null;
   mounted: boolean;
   disposables: IDisposable[];
-  highlightState: TerminalHighlightState;
   suppressInterruptUntil: number;
   hasUnreadOutput: boolean;
   currentCwd: string;
@@ -134,18 +133,6 @@ interface TerminalMessage {
   path?: string;
   message?: string;
   reason?: string;
-}
-
-interface TerminalHighlightRule {
-  name: string;
-  pattern: RegExp;
-  open: string;
-  close: string;
-}
-
-interface TerminalHighlightState {
-  sgrActive: boolean;
-  pendingControl: string;
 }
 
 interface TerminalSearchMatch {
@@ -228,8 +215,6 @@ interface TerminalSplitModeOption {
   icon: IconName;
 }
 
-const ANSI_CONTROL_PATTERN = /\x1b\][^\x07]*(?:\x07|\x1b\\)|\x1b\[[0-?]*[ -/]*[@-~]/g;
-const ANSI_CONTROL_PREFIX_PATTERN = /^\x1b(?:\[[0-?]*[ -/]*)?$/;
 const CONTROL_C = '\x03';
 const MOUSE_SELECTION_INTERRUPT_SUPPRESSION_MS = 250;
 const MOUSE_DOUBLE_CLICK_INTERRUPT_SUPPRESSION_MS = 1200;
@@ -404,32 +389,6 @@ const terminalTabColorOptions: TerminalTabColorOption[] = [
 const terminalTabColorOptionMap = new Map<TerminalTabColorId, TerminalTabColorOption>(
   terminalTabColorOptions.map((option) => [option.id, option]),
 );
-const terminalHighlightRules: TerminalHighlightRule[] = [
-  {
-    name: 'danger',
-    pattern: /\b(error|failed|failure|exception|traceback|denied|refused|fatal|critical)\b/gi,
-    open: '\x1b[48;5;52m',
-    close: '\x1b[49m',
-  },
-  {
-    name: 'warning',
-    pattern: /\b(warn|warning|timeout|retry|deprecated|unreachable)\b/gi,
-    open: '\x1b[48;5;58m',
-    close: '\x1b[49m',
-  },
-  {
-    name: 'success',
-    pattern: /\b(success|succeeded|ok|done|completed|running|started|active)\b/gi,
-    open: '\x1b[48;5;22m',
-    close: '\x1b[49m',
-  },
-  {
-    name: 'ip',
-    pattern: /\b(?:25[0-5]|2[0-4]\d|1?\d?\d)(?:\.(?:25[0-5]|2[0-4]\d|1?\d?\d)){3}\b/g,
-    open: '\x1b[48;5;24m',
-    close: '\x1b[49m',
-  },
-];
 const terminalSplitModeOptions: TerminalSplitModeOption[] = [
   { mode: 'single', label: '单屏模式', icon: 'maximize' },
   { mode: 'auto', label: '自动平铺所有会话', icon: 'dashboard' },
@@ -511,7 +470,6 @@ const canScrollTerminalTabsLeft = ref(false);
 const canScrollTerminalTabsRight = ref(false);
 const isLoadingTree = ref(false);
 const treeError = ref('');
-const highlightEnabled = ref(false);
 const terminalSettings = ref<TerminalSettingsConfig>(createDefaultTerminalSettings());
 const terminalFontSize = ref(readTerminalFontSize());
 const terminalSplitMode = ref<TerminalSplitMode>(readTerminalSplitMode());
@@ -1864,7 +1822,6 @@ function getTerminalViewContextMenu(tab: TerminalTab | null): TerminalContextMen
       { id: 'font-decrease', label: '字号减小', icon: 'zoomOut', enabled: canDecreaseTerminalFontSize.value, separatorBefore: true, action: () => decreaseTerminalFontSize() },
       { id: 'font-increase', label: '字号增大', icon: 'zoomIn', enabled: canIncreaseTerminalFontSize.value, action: () => increaseTerminalFontSize() },
       { id: 'font-reset', label: '重置字号', icon: 'reset', enabled: terminalFontSize.value !== TERMINAL_FONT_SIZE_DEFAULT, action: () => setTerminalFontSize(TERMINAL_FONT_SIZE_DEFAULT) },
-      { id: 'highlight-toggle', label: highlightEnabled.value ? '关闭高亮' : '开启高亮', icon: 'sun', enabled: true, separatorBefore: true, action: () => { highlightEnabled.value = !highlightEnabled.value; } },
     ],
   };
 }
@@ -2417,10 +2374,6 @@ function createTerminalTab(
     sessionId: null,
     mounted: false,
     disposables: [],
-    highlightState: {
-      sgrActive: false,
-      pendingControl: '',
-    },
     suppressInterruptUntil: 0,
     hasUnreadOutput: false,
     currentCwd: '',
@@ -2542,13 +2495,6 @@ function finishConnectingTab(tab: TerminalTab) {
   drainConnectQueue();
 }
 
-function resetTerminalHighlightState(tab: TerminalTab) {
-  tab.highlightState = {
-    sgrActive: false,
-    pendingControl: '',
-  };
-}
-
 function showTerminalReconnectHint(tab: TerminalTab, reason = '') {
   if (tab.reconnectHintShown) return;
   if (reason) {
@@ -2568,7 +2514,6 @@ function reconnectTerminalTab(tab: TerminalTab) {
   tab.socket = null;
   cleanupRdpClient(tab);
   tab.reconnectHintShown = false;
-  resetTerminalHighlightState(tab);
   removePendingConnectTab(tab.id);
   finishConnectingTab(tab);
   tab.terminal.writeln('\r\n\x1b[32m[正在重新连接...]\x1b[0m');
@@ -3172,93 +3117,6 @@ function cleanupRdpClient(tab: TerminalTab) {
   tab.guacDisplayElement = null;
 }
 
-function highlightTerminalOutput(output: string, state: TerminalHighlightState) {
-  if (!output && !state.pendingControl) return '';
-
-  const source = state.pendingControl + output;
-  state.pendingControl = getTrailingAnsiPrefix(source);
-  const parseableOutput = state.pendingControl ? source.slice(0, -state.pendingControl.length) : source;
-  const shouldHighlight = highlightEnabled.value;
-
-  let result = '';
-  let lastIndex = 0;
-  ANSI_CONTROL_PATTERN.lastIndex = 0;
-
-  for (let match = ANSI_CONTROL_PATTERN.exec(parseableOutput); match; match = ANSI_CONTROL_PATTERN.exec(parseableOutput)) {
-    if (match.index > lastIndex) {
-      const plainText = parseableOutput.slice(lastIndex, match.index);
-      result += shouldHighlight && !state.sgrActive ? highlightPlainText(plainText) : plainText;
-    }
-
-    const controlSequence = match[0];
-    result += controlSequence;
-    state.sgrActive = getNextSgrState(controlSequence, state.sgrActive);
-    lastIndex = match.index + controlSequence.length;
-  }
-
-  if (lastIndex < parseableOutput.length) {
-    const plainText = parseableOutput.slice(lastIndex);
-    result += shouldHighlight && !state.sgrActive ? highlightPlainText(plainText) : plainText;
-  }
-
-  return result;
-}
-
-function getTrailingAnsiPrefix(output: string) {
-  const escapeIndex = output.lastIndexOf('\x1b');
-  if (escapeIndex === -1) return '';
-
-  const suffix = output.slice(escapeIndex);
-  if (suffix.startsWith('\x1b]')) {
-    const bellIndex = suffix.indexOf('\x07', 2);
-    const stringTerminatorIndex = suffix.indexOf('\x1b\\', 2);
-    return bellIndex === -1 && stringTerminatorIndex === -1 ? suffix : '';
-  }
-
-  return ANSI_CONTROL_PREFIX_PATTERN.test(suffix) ? suffix : '';
-}
-
-function highlightPlainText(text: string) {
-  const matches: Array<{ start: number; end: number; rule: TerminalHighlightRule; priority: number }> = [];
-
-  terminalHighlightRules.forEach((rule, priority) => {
-    rule.pattern.lastIndex = 0;
-    for (let match = rule.pattern.exec(text); match; match = rule.pattern.exec(text)) {
-      if (!match[0]) {
-        rule.pattern.lastIndex += 1;
-        continue;
-      }
-      matches.push({ start: match.index, end: match.index + match[0].length, rule, priority });
-    }
-  });
-
-  if (!matches.length) return text;
-
-  matches.sort((left, right) => left.start - right.start || left.priority - right.priority || right.end - left.end);
-
-  let result = '';
-  let cursor = 0;
-  for (const match of matches) {
-    if (match.start < cursor) continue;
-    result += text.slice(cursor, match.start);
-    result += `${match.rule.open}${text.slice(match.start, match.end)}${match.rule.close}`;
-    cursor = match.end;
-  }
-  result += text.slice(cursor);
-
-  return result;
-}
-
-function getNextSgrState(sequence: string, current: boolean) {
-  if (!sequence.endsWith('m')) return current;
-
-  const rawParams = sequence.slice(2, -1);
-  const params = rawParams ? rawParams.split(';') : ['0'];
-  if (params.some((param) => param === '' || param === '0')) return false;
-
-  return true;
-}
-
 function flattenTerminalRows(source: TerminalGroup[], hidden: Set<number>, level = 0): TreeRow[] {
   return source.flatMap((group) => {
     const current: TreeRow[] = [{ kind: 'group', group, level }];
@@ -3507,18 +3365,6 @@ function readTerminalQuickCommandPanelCollapsed() {
             :cwd="activeTab?.currentCwd"
             :disabled="!!activeFileTabId || !activeTerminalSupportsSshTools"
           />
-          <el-button
-            native-type="button"
-            class="terminal-highlight-toggle"
-            :class="{ active: highlightEnabled }"
-            :title="highlightEnabled ? '关闭关键词高亮' : '开启关键词高亮'"
-            :aria-label="highlightEnabled ? '关闭关键词高亮' : '开启关键词高亮'"
-            :aria-pressed="highlightEnabled"
-            :disabled="!activeTerminalSupportsSshTools"
-            @click="highlightEnabled = !highlightEnabled"
-          >
-            <AppIcon name="sun" :size="15" />
-          </el-button>
           <div class="terminal-font-controls" :title="`终端字号 ${terminalFontSize}px`" aria-label="终端字号">
             <el-button
               native-type="button"

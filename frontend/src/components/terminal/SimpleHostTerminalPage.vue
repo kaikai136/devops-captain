@@ -1025,16 +1025,17 @@ function rdpErrorMessage(error?: unknown) {
   <main class="simple-host-terminal-page">
     <header class="simple-host-terminal-header">
       <div>
-        <strong>{{ containerId ? '容器终端' : '终端' }} - {{ host?.name || '主机' }}</strong>
-        <span>主机 ID: {{ host?.id || '-' }}<template v-if="containerId"> · 容器: {{ containerId.slice(0, 12) }}</template></span>
+        <AppIcon name="terminal" :size="18" />
+        <strong :title="host?.name">{{ containerId ? '容器终端' : '终端' }} · {{ host?.publicIp || host?.privateIp || host?.name || '主机' }}</strong>
+        <TerminalCompletion v-if="protocol === 'ssh'" :terminal="status === 'connected' ? xterm : null"
+          :host-id="containerId ? undefined : host?.id" :cwd="currentCwd" />
+        <span v-if="containerId" :title="containerId">容器 {{ containerId.slice(0, 12) }}</span>
       </div>
       <nav aria-label="终端操作">
         <span class="simple-host-terminal-status" :class="status">
           <AppIcon :name="status === 'connected' ? 'circleCheck' : status === 'connecting' || status === 'loading' ? 'rotate' : 'alert'" :size="15" />
           {{ statusText }}
         </span>
-        <TerminalCompletion v-if="protocol === 'ssh'" :terminal="status === 'connected' ? xterm : null"
-          :host-id="containerId ? undefined : host?.id" :cwd="currentCwd" />
         <el-button class="simple-terminal-reconnect" :disabled="!host || status === 'connecting' || status === 'loading' || status === 'denied'" @click="connect">
           <AppIcon name="rotate" :size="15" />
           重新连接

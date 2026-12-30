@@ -307,8 +307,8 @@ describe('HostManager component structure', () => {
       'status-filter': 'setHostStatusFilter',
       'toggle-all-columns': 'toggleAllHostColumns',
       'update-column': 'updateHostColumnVisibility',
-      import: "openHostTransferDialog('import')",
-      export: "openHostTransferDialog('export')",
+      import: "closeHostMoreActions(); openHostTransferDialog('import')",
+      export: "closeHostMoreActions(); openHostTransferDialog('export')",
       refresh: 'loadHostManagement',
     });
 

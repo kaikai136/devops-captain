@@ -407,6 +407,29 @@ html.workspace-theme-transition::view-transition-new(root) {
   min-width: 0;
 }
 
+.host-header-actions {
+  flex-wrap: nowrap;
+  gap: 6px;
+}
+
+.host-header-actions .workspace-icon-button {
+  margin: 0;
+  color: var(--workspace-icon);
+}
+
+.host-header-actions .workspace-icon-button:is(:hover, :focus-visible) {
+  color: var(--ui-primary);
+  background: var(--ui-primary-soft);
+  border-color: transparent;
+}
+
+.host-header-actions:has(.workspace-icon-button)::after {
+  content: '';
+  height: 18px;
+  margin-left: 2px;
+  border-left: 1px solid var(--workspace-border);
+}
+
 .header-action {
   display: inline-flex;
   align-items: center;
