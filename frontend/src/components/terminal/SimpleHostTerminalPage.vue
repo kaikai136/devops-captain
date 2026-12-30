@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import Guacamole from 'guacamole-common-js';
 import TerminalCompletion from '../../features/terminal/components/TerminalCompletion.vue';
+import TerminalSearchBar from '../../features/terminal/components/TerminalSearchBar.vue';
 import { acceptPaste, bindTerminalPreferences } from '../../features/terminal/themes/terminalAppearance';
 import { TerminalLayoutFit } from '../../features/terminal/themes/terminalLayout';
 import { SearchAddon } from '@xterm/addon-search';
@@ -102,7 +103,7 @@ const isSearchOpen = ref(false);
 const searchQuery = ref('');
 const searchResultIndex = ref(-1);
 const searchResultCount = ref(0);
-const searchInputRef = ref<InputInstance | null>(null);
+const searchInputRef = ref<InstanceType<typeof TerminalSearchBar> | null>(null);
 const pasteInputRef = ref<InputInstance | null>(null);
 const terminalFontSize = ref(readTerminalFontSize());
 const terminalContextMenu = ref<SimpleTerminalContextMenuState>({
@@ -136,7 +137,7 @@ const canDecreaseTerminalFontSize = computed(() => terminalFontSize.value > TERM
 const canIncreaseTerminalFontSize = computed(() => terminalFontSize.value < TERMINAL_FONT_SIZE_MAX);
 const searchResultText = computed(() => {
   if (!searchQuery.value.trim()) return '';
-  if (searchResultCount.value <= 0) return '0';
+  if (searchResultCount.value <= 0) return '无匹配';
   if (searchResultIndex.value < 0) return String(searchResultCount.value);
   return `${searchResultIndex.value + 1}/${searchResultCount.value}`;
 });
@@ -588,10 +589,7 @@ function resetSearchResultState() {
 
 function focusSearchInputSoon(select = false) {
   void nextTick(() => {
-    const input = searchInputRef.value;
-    if (!input) return;
-    input.focus();
-    if (select) input.input?.select();
+    searchInputRef.value?.focus(select);
   });
 }
 
@@ -1061,33 +1059,16 @@ function rdpErrorMessage(error?: unknown) {
           @contextmenu="openSshContextMenu($event)"
         ></div>
       </AppContextMenu>
-      <div
+      <TerminalSearchBar
         v-if="isSearchOpen && protocol === 'ssh'"
+        ref="searchInputRef"
         class="simple-host-terminal-search"
-        @click.stop
-        @mousedown.stop
-        @contextmenu.stop
-      >
-        <AppIcon name="search" :size="14" />
-        <el-input
-          ref="searchInputRef"
-          v-model="searchQuery"
-          type="search"
-          placeholder="查找当前终端"
-          @keydown.enter.prevent="searchCurrentTerminal($event.shiftKey ? 'previous' : 'next')"
-          @keydown.esc.prevent.stop="closeSearch"
-        />
-        <span>{{ searchResultText }}</span>
-        <el-button circle title="上一个" aria-label="上一个" :disabled="!searchQuery.trim()" @click="searchCurrentTerminal('previous')">
-          <AppIcon name="chevronDown" :size="14" />
-        </el-button>
-        <el-button circle title="下一个" aria-label="下一个" :disabled="!searchQuery.trim()" @click="searchCurrentTerminal('next')">
-          <AppIcon name="chevronDown" :size="14" />
-        </el-button>
-        <el-button circle title="关闭" aria-label="关闭" @click="closeSearch">
-          <AppIcon name="x" :size="14" />
-        </el-button>
-      </div>
+        v-model="searchQuery"
+        :result="searchResultText"
+        :count="searchResultCount"
+        @navigate="searchCurrentTerminal"
+        @close="closeSearch"
+      />
       <div v-show="protocol === 'rdp'" ref="rdpRef" class="simple-host-terminal-rdp"></div>
       <div v-if="errorMessage || status === 'denied'" class="simple-host-terminal-overlay">
         <strong>{{ status === 'denied' ? '没有终端权限' : '连接不可用' }}</strong>

@@ -3,6 +3,7 @@ import { computed, defineAsyncComponent, markRaw, nextTick, onBeforeUnmount, onM
 import type { InputInstance } from 'element-plus';
 import Guacamole from 'guacamole-common-js';
 import TerminalCompletion from '../../features/terminal/components/TerminalCompletion.vue';
+import TerminalSearchBar from '../../features/terminal/components/TerminalSearchBar.vue';
 import { acceptPaste, bindTerminalPreferences } from '../../features/terminal/themes/terminalAppearance';
 import { appendContainerToSocketUrl } from '../../features/hosts/api/monitoring';
 import { TerminalLayoutFit } from '../../features/terminal/themes/terminalLayout';
@@ -503,7 +504,7 @@ const isTerminalSearchOpen = ref(false);
 const terminalSearchQuery = ref('');
 const terminalSearchResultIndex = ref(-1);
 const terminalSearchResultCount = ref(0);
-const terminalSearchInputRef = ref<InputInstance | null>(null);
+const terminalSearchInputRef = ref<InstanceType<typeof TerminalSearchBar>[] | null>(null);
 const terminalPasteInputRef = ref<InputInstance | null>(null);
 const terminalTabsRef = ref<HTMLElement | null>(null);
 const canScrollTerminalTabsLeft = ref(false);
@@ -609,7 +610,7 @@ const activeTerminalReady = computed(
 );
 const terminalSearchResultText = computed(() => {
   if (!terminalSearchQuery.value.trim()) return '';
-  if (terminalSearchResultCount.value <= 0) return '0';
+  if (terminalSearchResultCount.value <= 0) return '无匹配';
   if (terminalSearchResultIndex.value < 0) return String(terminalSearchResultCount.value);
   return `${terminalSearchResultIndex.value + 1}/${terminalSearchResultCount.value}`;
 });
@@ -1564,10 +1565,7 @@ function resetTerminalSearchResultState() {
 
 function focusTerminalSearchInputSoon(select = false) {
   void nextTick(() => {
-    const input = terminalSearchInputRef.value;
-    if (!input) return;
-    input.focus();
-    if (select) input.input?.select();
+    terminalSearchInputRef.value?.[0]?.focus(select);
   });
 }
 
@@ -3729,33 +3727,16 @@ function readTerminalQuickCommandPanelCollapsed() {
               @mousedown.capture="isTerminalTabVisible(tab) && tab.id !== activeTabId && activateTab(tab.id)"
               @contextmenu="openTerminalContextMenu(tab, $event)"
             >
-              <div
+              <TerminalSearchBar
                 v-if="isTerminalSearchOpen && tab.id === activeTabId"
+                ref="terminalSearchInputRef"
                 class="terminal-panel-search"
-                @click.stop
-                @mousedown.stop
-                @contextmenu.stop
-              >
-                <AppIcon name="search" :size="14" />
-                <el-input
-                  ref="terminalSearchInputRef"
-                  v-model="terminalSearchQuery"
-                  type="search"
-                  placeholder="查找当前终端"
-                  @keydown.enter.prevent="searchCurrentTerminal($event.shiftKey ? 'previous' : 'next')"
-                  @keydown.esc.prevent.stop="closeTerminalSearch"
-                />
-                <span class="terminal-panel-search-count">{{ terminalSearchResultText }}</span>
-                <el-button native-type="button" title="上一个" aria-label="上一个" :disabled="!terminalSearchQuery.trim()" @click="searchCurrentTerminal('previous')">
-                  <AppIcon name="chevronDown" :size="14" />
-                </el-button>
-                <el-button native-type="button" title="下一个" aria-label="下一个" :disabled="!terminalSearchQuery.trim()" @click="searchCurrentTerminal('next')">
-                  <AppIcon name="chevronDown" :size="14" />
-                </el-button>
-                <el-button native-type="button" title="关闭" aria-label="关闭" @click="closeTerminalSearch">
-                  <AppIcon name="x" :size="14" />
-                </el-button>
-              </div>
+                v-model="terminalSearchQuery"
+                :result="terminalSearchResultText"
+                :count="terminalSearchResultCount"
+                @navigate="searchCurrentTerminal"
+                @close="closeTerminalSearch"
+              />
               <div
                 :ref="(element) => setTerminalContainer(tab.id, element)"
                 :class="tab.kind === 'rdp' ? 'terminal-rdp-host' : 'terminal-xterm-host'"

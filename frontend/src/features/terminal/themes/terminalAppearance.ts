@@ -28,6 +28,10 @@ export function terminalAppearance(prefs: TerminalPreferences, dark: boolean): I
     theme: {
       ...Object.fromEntries(colorKeys.map((key, index) => [key, colors[index]])),
       cursorAccent: colors[0],
+      overviewRulerBorder: '#00000000',
+      scrollbarSliderBackground: '#00000000',
+      scrollbarSliderHoverBackground: colors[1] + '40',
+      scrollbarSliderActiveBackground: colors[1] + '66',
       selectionBackground: colors[1] + '55',
     },
     cursorStyle: prefs.cursorStyle,
