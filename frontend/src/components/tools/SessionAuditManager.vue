@@ -22,6 +22,7 @@ interface SessionRecordingDialogState {
   visible: boolean;
   sessionId: string;
   protocol: 'ssh' | 'rdp' | string;
+  host: string;
   error: string;
 }
 
@@ -48,9 +49,12 @@ const sessionRecordingDialog = ref<SessionRecordingDialogState>({
   visible: false,
   sessionId: '',
   protocol: 'ssh',
+  host: '',
   error: '',
 });
 const sessionRecordingContainer = ref<HTMLElement | null>(null);
+const recordingMaximized = ref(false);
+let recordingObserver: ResizeObserver | null = null;
 let sessionRecordingPlayer: AsciinemaPlayerInstance | null = null;
 let rdpSessionRecordingPlayer: InstanceType<typeof Guacamole.SessionRecording> | null = null;
 let sessionAuditRequestId = 0;
@@ -162,9 +166,15 @@ function formatAuditOutput(output: string | null | undefined) {
 async function openSessionRecording(audit: TerminalSessionAudit) {
   if (!audit.sessionId) return;
   disposeSessionRecordingPlayer();
-  sessionRecordingDialog.value = { visible: true, sessionId: audit.sessionId, protocol: audit.protocol || 'ssh', error: '' };
+  sessionRecordingDialog.value = {
+    visible: true,
+    sessionId: audit.sessionId,
+    protocol: audit.protocol || 'ssh',
+    host: [...new Set([audit.assetName, audit.ipAddress].filter(Boolean))].join(' · '),
+    error: '',
+  };
   await nextTick();
-  if (!sessionRecordingContainer.value) return;
+  if (!sessionRecordingContainer.value || sessionRecordingDialog.value.sessionId !== audit.sessionId) return;
   if (audit.protocol === 'rdp') {
     await openRdpSessionRecording(audit);
     return;
@@ -205,17 +215,32 @@ async function openRdpSessionRecording(audit: TerminalSessionAudit) {
     const tunnel = new Guacamole.StaticHTTPTunnel(rdpSessionRecordingUrl(audit.sessionId), false, {});
     const recording = new Guacamole.SessionRecording(tunnel, 250);
     rdpSessionRecordingPlayer = recording;
-    const displayElement = recording.getDisplay().getElement();
+    const display = recording.getDisplay();
+    const displayElement = display.getElement();
     displayElement.classList.add('host-session-rdp-recording-display');
     sessionRecordingContainer.value.textContent = '';
     sessionRecordingContainer.value.appendChild(displayElement);
+    const container = sessionRecordingContainer.value;
+    const fitDisplay = () => {
+      const width = display.getWidth();
+      const height = display.getHeight();
+      if (width && height && container.clientWidth && container.clientHeight) {
+        display.scale(Math.min(container.clientWidth / width, container.clientHeight / height));
+      }
+    };
+    display.onresize = fitDisplay;
+    recordingObserver = new ResizeObserver(fitDisplay);
+    recordingObserver.observe(container);
     recording.onerror = (message) => {
+      if (rdpSessionRecordingPlayer !== recording) return;
       sessionRecordingDialog.value = {
         ...sessionRecordingDialog.value,
         error: message || 'RDP 录屏加载失败',
       };
     };
     recording.onload = () => {
+      if (rdpSessionRecordingPlayer !== recording) return;
+      fitDisplay();
       recording.play();
     };
     recording.connect('');
@@ -229,12 +254,16 @@ async function openRdpSessionRecording(audit: TerminalSessionAudit) {
 
 function closeSessionRecording() {
   disposeSessionRecordingPlayer();
-  sessionRecordingDialog.value = { visible: false, sessionId: '', protocol: 'ssh', error: '' };
+  recordingMaximized.value = false;
+  sessionRecordingDialog.value = { visible: false, sessionId: '', protocol: 'ssh', host: '', error: '' };
 }
 
 function disposeSessionRecordingPlayer() {
+  recordingObserver?.disconnect();
+  recordingObserver = null;
   if (rdpSessionRecordingPlayer) {
     try {
+      rdpSessionRecordingPlayer.getDisplay().getElement().remove();
       rdpSessionRecordingPlayer.abort();
     } finally {
       rdpSessionRecordingPlayer = null;
@@ -368,22 +397,27 @@ onBeforeUnmount(() => {
       :model-value="sessionRecordingDialog.visible"
       title="操作录像"
       class="host-session-recording-dialog"
+      align-center
+      append-to-body
+      :fullscreen="recordingMaximized"
       :close-on-click-modal="false"
       @update:model-value="(visible) => { if (!visible) closeSessionRecording(); }"
     >
-      <div class="popup-body host-session-recording-body">
-        <p class="host-session-recording-title">
-          <AppIcon name="terminal" :size="16" />
-          <span>{{ sessionRecordingDialog.sessionId }}</span>
-        </p>
-        <p v-if="sessionRecordingDialog.error" class="host-session-audit-message">{{ sessionRecordingDialog.error }}</p>
-        <div ref="sessionRecordingContainer" class="host-session-recording-player"></div>
-      </div>
-      <template #footer>
-        <div class="popup-actions">
-          <el-button type="primary" @click="closeSessionRecording">关闭</el-button>
+      <template #header="{ titleId }">
+        <div class="recording-heading">
+          <AppIcon :name="sessionRecordingDialog.protocol === 'rdp' ? 'monitor' : 'terminal'" :size="19" />
+          <strong :id="titleId">操作录像</strong>
+          <span class="recording-protocol">{{ sessionRecordingDialog.protocol.toUpperCase() }}</span>
+          <span class="recording-host" :title="sessionRecordingDialog.host">{{ sessionRecordingDialog.host }}</span>
+          <span class="recording-id" :title="sessionRecordingDialog.sessionId">{{ sessionRecordingDialog.sessionId }}</span>
         </div>
+        <el-button text :title="recordingMaximized ? '还原' : '最大化'" :aria-label="recordingMaximized ? '还原' : '最大化'"
+          @click="recordingMaximized = !recordingMaximized">
+          <AppIcon :name="recordingMaximized ? 'minimize' : 'maximize'" :size="16" />
+        </el-button>
       </template>
+      <p v-if="sessionRecordingDialog.error" class="host-session-audit-message" role="alert">{{ sessionRecordingDialog.error }}</p>
+      <div v-show="!sessionRecordingDialog.error" ref="sessionRecordingContainer" class="host-session-recording-player"></div>
     </el-dialog>
   </section>
 </template>
