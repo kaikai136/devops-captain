@@ -4,7 +4,6 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { useAppContext } from '@app/context';
 import AppIcon from '@shared/components/AppIcon.vue';
 import AppPagination from '@shared/components/AppPagination.vue';
-import SystemSearchPanel from '@shared/components/SystemSearchPanel.vue';
 import { errorMessage } from '@shared/utils/errors';
 import {
   cancelBulkExecutionTask,
@@ -106,6 +105,7 @@ const isTargetsLoading = ref(false);
 const isCreating = ref(false);
 const isUploading = ref(false);
 const isCheckingUpload = ref(false);
+const workbenchBusy = computed(() => isCreating.value || isCheckingUpload.value || isUploading.value);
 const isControlBusy = ref(false);
 const uploadFileInput = ref<HTMLInputElement | null>(null);
 const uploadFolderInput = ref<HTMLInputElement | null>(null);
@@ -344,6 +344,7 @@ function applyHandoffTargets(ids: number[], view: BulkView) {
 }
 
 function switchBulkView(view: BulkView) {
+  if (workbenchBusy.value) return;
   activeBulkView.value = view;
 }
 
@@ -403,14 +404,6 @@ function toggleAllVisibleRecordTasks(value: Event | boolean | string | number) {
 
 function clearSelectedRecordTasks() {
   selectedRecordTaskIds.value = new Set();
-}
-
-function openCreateDialog() {
-  switchBulkView('execute');
-}
-
-function openUploadDialog() {
-  switchBulkView('upload');
 }
 
 function flattenTargetGroupRows(groups: BulkExecutionTargetGroup[], level = 0): TargetGroupRow[] {
@@ -594,7 +587,7 @@ function createTaskWithConfirmation() {
     await createTask();
   };
   const message = `将对 ${selectedTargetIds.value.size} 台主机执行批量任务。`;
-  if (requestConfirm) requestConfirm('确认批量执行', message, executeActionLabel.value, run);
+  if (requestConfirm) requestConfirm('确认批量执行', message, executeActionLabel, run);
   else if (window.confirm(message)) void run();
 }
 
@@ -610,7 +603,7 @@ async function createTask() {
     taskName.value = '';
     executionType.value = 'shell';
     commandInput.value = '';
-    scriptSourceName.value = '';
+    selectedUploadFiles.value = [];
     selectedTargetIds.value = new Set();
     taskPage.value = 1;
     await loadTasks();
@@ -694,7 +687,7 @@ function triggerUploadFolderSelect() {
 }
 
 function onUploadFileChange(event: Event) {
-  if (isUploading.value) return;
+  if (workbenchBusy.value) return;
   const files = Array.from((event.target as HTMLInputElement).files ?? []);
   if (files.length) {
     selectedUploadFiles.value = mergeFiles(selectedUploadFiles.value, files);
@@ -703,7 +696,7 @@ function onUploadFileChange(event: Event) {
 }
 
 function onUploadFolderChange(event: Event) {
-  if (isUploading.value) return;
+  if (workbenchBusy.value) return;
   const files = Array.from((event.target as HTMLInputElement).files ?? []);
   if (files.length) {
     selectedUploadFiles.value = mergeFiles(selectedUploadFiles.value, files);
@@ -712,7 +705,7 @@ function onUploadFolderChange(event: Event) {
 }
 
 function onUploadDrop(event: DragEvent) {
-  if (isUploading.value) return;
+  if (workbenchBusy.value) return;
   const files = Array.from(event.dataTransfer?.files ?? []);
   if (files.length) {
     selectedUploadFiles.value = mergeFiles(selectedUploadFiles.value, files);
@@ -738,13 +731,13 @@ function mergeFiles(current: File[], incoming: File[]) {
 }
 
 function removeUploadFile(index: number) {
-  if (isUploading.value) return;
+  if (workbenchBusy.value) return;
   const next = selectedUploadFiles.value.filter((_, itemIndex) => itemIndex !== index);
   selectedUploadFiles.value = next;
 }
 
 function clearUploadFiles() {
-  if (isUploading.value) return;
+  if (workbenchBusy.value) return;
   selectedUploadFiles.value = [];
 }
 
@@ -809,7 +802,6 @@ async function createUploadTask() {
     remoteDirectory.value = '/tmp/';
     uploadCheckResult.value = null;
     overwriteConfirmed.value = false;
-    scriptSourceName.value = '';
     selectedTargetIds.value = new Set();
     taskPage.value = 1;
     await loadTasks();
@@ -820,11 +812,6 @@ async function createUploadTask() {
   } finally {
     isUploading.value = false;
   }
-}
-
-function setExecutionType(type: Exclude<BulkExecutionType, 'file_upload'>) {
-  executionType.value = type;
-  scriptSourceName.value = '';
 }
 
 function applyScriptPreset(preset: (typeof scriptPresets)[number]) {
@@ -999,40 +986,26 @@ function formatFileSize(value: number) {
   <section class="bulk-execution-page app-management-page">
     <article v-if="canRefresh || canExecute" class="bulk-execution-shell">
       <section v-show="activeBulkView === 'history'" class="bulk-history-view">
-        <SystemSearchPanel class="bulk-history-search-panel">
-            <header class="bulk-record-toolbar">
-              <div class="bulk-record-actions">
-                <label class="bulk-keyword-filter">
-                  <el-input v-model="keyword" clearable placeholder="搜索任务或命令" @keyup.enter="applyHistoryFilters" />
-                </label>
-                <label class="bulk-host-filter">
-                  <el-select v-model="hostFilter" aria-label="目标主机" @change="applyHistoryFilters">
-                    <el-option value="" label="全部主机" />
-                    <el-option v-for="target in targets" :key="target.id" :value="target.id" :label="`${target.name} / ${target.privateIp}`" />
-                  </el-select>
-                </label>
-                <label class="bulk-status-filter">
-                  <el-select v-model="statusFilter" aria-label="执行状态" @change="setHistoryStatus(statusFilter)">
-                    <el-option v-for="option in historyStatusOptions" :key="option.value || 'all'" :value="option.value" :label="option.label" />
-                  </el-select>
-                </label>
-                <el-button class="bulk-query-button" :loading="isLoading" @click="applyHistoryFilters"><AppIcon name="search" :size="15" />查询</el-button>
-                <el-button v-if="canRefresh" :loading="isLoading" circle aria-label="刷新" @click="refreshAll"><AppIcon name="refresh" :size="15" /></el-button>
-              </div>
-            </header>
-        </SystemSearchPanel>
         <section class="bulk-record-panel app-management-card">
-          <header class="app-management-heading bulk-execution-head">
-            <div>
-              <h2>批量执行</h2>
-              <span>共 {{ taskTotal }} 条任务</span>
+          <header class="bulk-record-toolbar">
+            <h2 class="bulk-record-heading">执行记录</h2>
+            <div class="bulk-record-actions">
+              <el-input v-model="keyword" class="bulk-keyword-filter" clearable placeholder="搜索任务或命令" aria-label="搜索任务或命令" @clear="applyHistoryFilters" @keyup.enter="applyHistoryFilters">
+                <template #prefix><AppIcon name="search" :size="15" /></template>
+              </el-input>
+              <el-select v-model="hostFilter" class="bulk-host-filter" placeholder="全部主机" aria-label="目标主机" filterable @change="applyHistoryFilters">
+                <el-option value="" label="全部主机" />
+                <el-option v-for="target in targets" :key="target.id" :value="target.id" :label="`${target.name} / ${target.privateIp}`" />
+              </el-select>
+              <el-select v-model="statusFilter" class="bulk-status-filter" placeholder="全部状态" aria-label="执行状态" @change="setHistoryStatus(statusFilter)">
+                <el-option v-for="option in historyStatusOptions" :key="option.value || 'all'" :value="option.value" :label="option.label" />
+              </el-select>
+              <el-button :loading="isLoading" @click="applyHistoryFilters">查询</el-button>
+              <el-button v-if="canRefresh" :loading="isLoading" title="刷新" aria-label="刷新" @click="refreshAll"><AppIcon name="refresh" :size="16" /></el-button>
             </div>
-            <el-button-group class="bulk-execution-actions">
-              <el-button type="primary" :class="{ active: activeBulkView === 'history' }" @click="switchBulkView('history')"><AppIcon name="rows" :size="16" />执行记录</el-button>
-              <el-button v-if="canExecute" :class="{ active: activeBulkView === 'execute' }" @click="openCreateDialog"><AppIcon name="terminal" :size="16" />新建执行</el-button>
-              <el-button v-if="canExecute" :class="{ active: activeBulkView === 'upload' }" @click="openUploadDialog"><AppIcon name="upload" :size="16" />批量上传</el-button>
-              <el-button v-if="canRefresh" :loading="isLoading" @click="refreshAll"><AppIcon name="refresh" :size="16" />刷新</el-button>
-            </el-button-group>
+            <el-button v-if="canExecute" class="bulk-execution-actions" type="primary" @click="switchBulkView('execute')">
+              <AppIcon name="plus" :size="16" />批量执行
+            </el-button>
           </header>
 
           <div class="bulk-record-table app-data-table-wrap">
@@ -1054,25 +1027,42 @@ function formatFileSize(value: number) {
               <el-table-column label="编号" width="80" align="center">
                 <template #default="{ $index }">{{ taskPageStart + $index }}</template>
               </el-table-column>
-              <el-table-column label="执行机器" min-width="150">
+              <el-table-column label="任务名称" min-width="150" show-overflow-tooltip>
+                <template #default="{ row }">
+                  <div class="bulk-history-name">
+                    <AppIcon :name="row.executionType === 'file_upload' ? 'upload' : 'terminal'" :size="16" />
+                    <strong>{{ row.name || executionTypeLabels[row.executionType] }}</strong>
+                  </div>
+                </template>
+              </el-table-column>
+              <el-table-column label="执行内容" min-width="210" show-overflow-tooltip>
+                <template #default="{ row }">
+                  <span v-if="row.executionType === 'file_upload' && row.uploadFilename">{{ row.uploadFilename }} → {{ row.remoteDirectory }}</span>
+                  <code v-else>{{ row.command }}</code>
+                </template>
+              </el-table-column>
+              <el-table-column label="目标主机" width="124" show-overflow-tooltip>
                 <template #default="{ row }">{{ taskHostSummary(row) }}</template>
               </el-table-column>
-              <el-table-column prop="command" label="执行命令" min-width="220" show-overflow-tooltip />
-              <el-table-column label="状态" min-width="120" align="center">
-                <template #default="{ row }">{{ taskResultSummary(row) }}</template>
+              <el-table-column label="执行结果" width="152" align="center">
+                <template #default="{ row }">
+                  <div class="bulk-history-result">
+                    <span :class="['bulk-history-state', row.status]">{{ statusLabel(row.status) }}</span>
+                    <small>{{ taskResultSummary(row) }}</small>
+                  </div>
+                </template>
               </el-table-column>
-              <el-table-column label="退出码" width="110" align="center">
+              <el-table-column label="退出码" width="88" align="center">
                 <template #default="{ row }">{{ taskExitSummary(row) }}</template>
               </el-table-column>
-              <el-table-column label="持续时间" width="120" align="center">
+              <el-table-column label="持续时间" width="96" align="center">
                 <template #default="{ row }">{{ formatDuration(row) }}</template>
               </el-table-column>
-              <el-table-column prop="createdBy" label="执行用户" min-width="120" />
-              <el-table-column label="创建时间" min-width="170">
+              <el-table-column prop="createdBy" label="执行用户" width="106" show-overflow-tooltip />
+              <el-table-column label="创建时间" width="178">
                 <template #default="{ row }">{{ formatTime(row.createdAt) }}</template>
               </el-table-column>
-              <el-table-column prop="name" label="描述" min-width="180" show-overflow-tooltip />
-              <el-table-column label="操作" width="220" fixed="right">
+              <el-table-column label="操作" width="204" fixed="right">
                 <template #default="{ row }">
                   <el-button size="small" text @click.stop="openTaskDetail(row.id)">详情</el-button>
                   <el-button v-if="canExecute" size="small" text @click.stop="rerunTaskFromList(row.id)">再次执行</el-button>
@@ -1115,50 +1105,114 @@ function formatFileSize(value: number) {
 
       </section>
 
-      <section v-show="activeBulkView === 'execute'" class="bulk-execute-view">
+      <section v-show="activeBulkView !== 'history'" class="bulk-execute-view">
         <div class="bulk-create-workbench">
           <section class="bulk-script-composer">
-            <el-button-group class="bulk-mode-tabs" role="tablist" aria-label="执行类型">
-              <el-button :type="executionType === 'shell' ? 'primary' : 'default'" :class="{ active: executionType === 'shell' }" @click="setExecutionType('shell')">
-                <AppIcon name="terminal" :size="15" />
-                普通 Shell
+            <div class="bulk-mode-tabs" role="group" aria-label="执行类型">
+              <el-button :aria-pressed="activeBulkView === 'execute'" :disabled="workbenchBusy" @click="switchBulkView('execute')">
+                <AppIcon name="terminal" :size="16" />普通 Shell
               </el-button>
-            </el-button-group>
-            <label class="bulk-task-name-field">
-              <span>任务名称<em class="required-marker">*</em></span>
-              <el-input v-model="taskName" maxlength="180" placeholder="请输入任务名称" :disabled="isCreating" />
-            </label>
-            <div class="bulk-script-presets">
-              <el-button v-for="preset in scriptPresets" :key="preset.key" @click="applyScriptPreset(preset)">
-                {{ preset.label }}
+              <el-button :aria-pressed="activeBulkView === 'upload'" :disabled="workbenchBusy" @click="switchBulkView('upload')">
+                <AppIcon name="upload" :size="16" />批量上传
               </el-button>
             </div>
-            <div class="bulk-script-editor">
-              <input ref="scriptFileInput" hidden type="file" :accept="scriptFileAccept" @change="onScriptFileChange" />
-              <div class="bulk-script-editor-head">
-                <span>{{ executionTypeLabels[executionType] }}<em class="required-marker">*</em></span>
-                <div class="bulk-script-editor-actions">
-                  <el-button class="bulk-script-upload-button" :disabled="isCreating" @click="triggerScriptFileSelect">
-                    <AppIcon name="upload" :size="14" />
-                    {{ scriptUploadButtonLabel }}
+            <label class="bulk-task-name-field">
+              <span>任务名称<em class="required-marker">*</em></span>
+              <el-input v-model="taskName" maxlength="180" placeholder="请输入任务名称" :disabled="workbenchBusy" />
+            </label>
+            <template v-if="activeBulkView === 'execute'">
+              <div class="bulk-script-presets">
+                <el-button v-for="preset in scriptPresets" :key="preset.key" @click="applyScriptPreset(preset)">
+                  {{ preset.label }}
+                </el-button>
+              </div>
+              <div class="bulk-script-editor">
+                <input ref="scriptFileInput" hidden type="file" :accept="scriptFileAccept" @change="onScriptFileChange" />
+                <div class="bulk-script-editor-head">
+                  <span>{{ executionTypeLabels[executionType] }}<em class="required-marker">*</em></span>
+                  <div class="bulk-script-editor-actions">
+                    <el-button class="bulk-script-upload-button" :disabled="isCreating" @click="triggerScriptFileSelect">
+                      <AppIcon name="upload" :size="14" />
+                      {{ scriptUploadButtonLabel }}
+                    </el-button>
+                    <el-button
+                      class="bulk-script-clear-button"
+                      :disabled="isCreating || !canClearScriptInput"
+                      aria-label="清空脚本内容"
+                      title="清空脚本内容"
+                      @click="clearScriptInput"
+                    >
+                      <AppIcon name="reset" :size="14" />
+                    </el-button>
+                  </div>
+                </div>
+                <div v-if="scriptSourceName" class="bulk-script-source">
+                  <AppIcon name="file" :size="14" />
+                  <span>{{ scriptSourceName }}</span>
+                </div>
+                <el-input v-model="commandInput" class="commandInput" type="textarea" :rows="16" :maxlength="MAX_SCRIPT_LENGTH" :placeholder="commandPlaceholder" :disabled="isCreating" />
+              </div>
+            </template>
+            <template v-else-if="activeBulkView === 'upload'">
+              <input ref="uploadFileInput" hidden type="file" multiple @change="onUploadFileChange" />
+              <input ref="uploadFolderInput" hidden type="file" webkitdirectory directory multiple @change="onUploadFolderChange" />
+              <div
+                class="bulk-upload-dropzone"
+                @dragover.prevent
+                @drop.prevent="onUploadDrop"
+              >
+                <AppIcon name="upload" :size="38" />
+                <strong>{{ selectedUploadFiles.length ? `${selectedUploadFiles.length} 个文件` : '选择文件或文件夹' }}<em class="required-marker">*</em></strong>
+                <span>{{ selectedUploadFiles.length ? formatFileSize(uploadTotalSize) : '支持多文件和文件夹上传，并保留本地目录层级' }}</span>
+                <div class="bulk-upload-select-actions">
+                  <el-button :disabled="workbenchBusy" @click="triggerUploadFileSelect">
+                    <AppIcon name="file" :size="14" />
+                    选择文件
                   </el-button>
-                  <el-button
-                    class="bulk-script-clear-button"
-                    :disabled="isCreating || !canClearScriptInput"
-                    aria-label="清空脚本内容"
-                    title="清空脚本内容"
-                    @click="clearScriptInput"
-                  >
-                    <AppIcon name="reset" :size="14" />
+                  <el-button :disabled="workbenchBusy" @click="triggerUploadFolderSelect">
+                    <AppIcon name="folder" :size="14" />
+                    选择文件夹
                   </el-button>
                 </div>
               </div>
-              <div v-if="scriptSourceName" class="bulk-script-source">
-                <AppIcon name="file" :size="14" />
-                <span>{{ scriptSourceName }}</span>
+              <div v-if="selectedUploadFiles.length" class="bulk-upload-file-stack">
+                <div class="bulk-upload-file-summary">
+                  <span>{{ selectedUploadFiles.length }} 个文件 · {{ formatFileSize(uploadTotalSize) }}</span>
+                  <el-button class="bulk-upload-clear-files" :disabled="workbenchBusy" @click="clearUploadFiles">清空文件</el-button>
+                </div>
+                <div class="bulk-upload-file-list-scroll">
+                  <div v-for="(file, index) in selectedUploadFiles" :key="`${relativePathForFile(file)}-${file.size}-${file.lastModified}`" class="bulk-upload-file-row">
+                    <span class="bulk-upload-file-name" :title="relativePathForFile(file)">{{ relativePathForFile(file) }}</span>
+                    <em>{{ formatFileSize(file.size) }}</em>
+                    <el-button circle :disabled="workbenchBusy" @click="removeUploadFile(index)"><AppIcon name="x" :size="14" /></el-button>
+                  </div>
+                </div>
               </div>
-              <el-input v-model="commandInput" class="commandInput" type="textarea" :rows="16" :maxlength="MAX_SCRIPT_LENGTH" :placeholder="commandPlaceholder" :disabled="isCreating" />
-            </div>
+
+              <label class="bulk-upload-path">
+                <span>远程目录<em class="required-marker">*</em></span>
+                <el-input v-model="remoteDirectory" :disabled="workbenchBusy" placeholder="/tmp/" />
+              </label>
+              <p class="bulk-upload-hint">上传前会检查主机连接和同名文件；确认后将覆盖已存在的同名文件。</p>
+
+              <section v-if="uploadCheckResult" class="bulk-upload-check-panel">
+                <header>
+                  <strong>上传检查</strong>
+                  <span>{{ uploadCheckResult.connectedTargets.length }} 台可连接 · {{ unreachableTargets.length }} 台不可连接</span>
+                </header>
+                <div v-if="unreachableTargets.length" class="bulk-upload-warning">
+                  <strong>不可连接主机</strong>
+                  <span v-for="target in unreachableTargets" :key="target.id">{{ target.name }} / {{ target.privateIp }} · {{ target.error }}</span>
+                </div>
+                <div v-if="duplicateFiles.length" class="bulk-upload-warning">
+                  <strong>重复文件</strong>
+                  <span v-for="item in duplicateFiles" :key="item.targetId">{{ item.hostName }} / {{ item.hostIp }} · {{ item.filenames.join(', ') }}</span>
+                </div>
+                <el-checkbox v-if="uploadHasWarnings" v-model="overwriteConfirmed" :disabled="workbenchBusy" class="bulk-upload-overwrite">
+                  确认继续上传，并覆盖重复文件
+                </el-checkbox>
+              </section>
+            </template>
           </section>
 
           <section class="bulk-target-summary">
@@ -1167,7 +1221,7 @@ function formatFileSize(value: number) {
                 <h3>目标机器<em class="required-marker">*</em></h3>
                 <span>已选 {{ selectedTargets.length }} / {{ targets.length }}</span>
               </div>
-              <el-button :loading="isTargetsLoading" @click="openTargetPicker"><AppIcon name="server" :size="15" />选择机器</el-button>
+              <el-button :loading="isTargetsLoading" :disabled="workbenchBusy" @click="openTargetPicker"><AppIcon name="server" :size="15" />选择机器</el-button>
             </header>
             <div v-if="!selectedTargets.length" class="bulk-target-empty">
               <AppIcon name="server" :size="28" />
@@ -1184,124 +1238,23 @@ function formatFileSize(value: number) {
                     <span class="bulk-selected-target-group">{{ target.groupName || '-' }}</span>
                   </span>
                 </div>
-                <el-button class="bulk-selected-target-remove" circle aria-label="移除目标机器" :disabled="isCreating" @click="removeSelectedTarget(target.id)">
+                <el-button class="bulk-selected-target-remove" circle aria-label="移除目标机器" :disabled="workbenchBusy" @click="removeSelectedTarget(target.id)">
                   <AppIcon name="x" :size="14" />
                 </el-button>
               </div>
-              <el-button class="bulk-clear-targets" :disabled="isCreating" @click="clearSelectedTargets">清空选择</el-button>
+              <el-button class="bulk-clear-targets" :disabled="workbenchBusy" @click="clearSelectedTargets">清空选择</el-button>
             </div>
           </section>
         </div>
         <footer class="bulk-workbench-footer">
-          <el-button :disabled="isCreating" @click="switchBulkView('history')">返回记录</el-button>
-          <el-button type="primary" :disabled="!canCreateTask" :loading="isCreating" @click="createTaskWithConfirmation">{{ isCreating ? '创建中...' : executeActionLabel }}</el-button>
-        </footer>
-      </section>
-
-      <section v-show="activeBulkView === 'upload'" class="bulk-upload-view">
-        <div class="bulk-create-workbench">
-          <section class="bulk-script-composer bulk-upload-composer">
-            <label class="bulk-task-name-field">
-              <span>任务名称<em class="required-marker">*</em></span>
-              <el-input v-model="taskName" maxlength="180" placeholder="请输入任务名称" :disabled="isUploading" />
-            </label>
-            <input ref="uploadFileInput" hidden type="file" multiple @change="onUploadFileChange" />
-            <input ref="uploadFolderInput" hidden type="file" webkitdirectory directory multiple @change="onUploadFolderChange" />
-            <div
-              class="bulk-upload-dropzone"
-              @dragover.prevent
-              @drop.prevent="onUploadDrop"
-            >
-              <AppIcon name="upload" :size="38" />
-              <strong>{{ selectedUploadFiles.length ? `${selectedUploadFiles.length} 个文件` : '选择文件或文件夹' }}<em class="required-marker">*</em></strong>
-              <span>{{ selectedUploadFiles.length ? formatFileSize(uploadTotalSize) : '支持多文件和文件夹上传，并保留本地目录层级' }}</span>
-              <div class="bulk-upload-select-actions">
-                <el-button :disabled="isUploading" @click="triggerUploadFileSelect">
-                  <AppIcon name="file" :size="14" />
-                  选择文件
-                </el-button>
-                <el-button :disabled="isUploading" @click="triggerUploadFolderSelect">
-                  <AppIcon name="folder" :size="14" />
-                  选择文件夹
-                </el-button>
-              </div>
-            </div>
-            <div v-if="selectedUploadFiles.length" class="bulk-upload-file-stack">
-              <div class="bulk-upload-file-summary">
-                <span>{{ selectedUploadFiles.length }} 个文件 · {{ formatFileSize(uploadTotalSize) }}</span>
-                <el-button class="bulk-upload-clear-files" :disabled="isUploading" @click="clearUploadFiles">清空文件</el-button>
-              </div>
-              <div class="bulk-upload-file-list-scroll">
-                <div v-for="(file, index) in selectedUploadFiles" :key="`${relativePathForFile(file)}-${file.size}-${file.lastModified}`" class="bulk-upload-file-row">
-                  <span class="bulk-upload-file-name" :title="relativePathForFile(file)">{{ relativePathForFile(file) }}</span>
-                  <em>{{ formatFileSize(file.size) }}</em>
-                  <el-button circle :disabled="isUploading" @click="removeUploadFile(index)"><AppIcon name="x" :size="14" /></el-button>
-                </div>
-              </div>
-            </div>
-
-            <label class="bulk-upload-path">
-              <span>远程目录<em class="required-marker">*</em></span>
-              <el-input v-model="remoteDirectory" :disabled="isUploading" placeholder="/tmp/" />
-            </label>
-            <p class="bulk-upload-hint">上传前会检查主机连接和同名文件；确认后将覆盖已存在的同名文件。</p>
-
-            <section v-if="uploadCheckResult" class="bulk-upload-check-panel">
-              <header>
-                <strong>上传检查</strong>
-                <span>{{ uploadCheckResult.connectedTargets.length }} 台可连接 · {{ unreachableTargets.length }} 台不可连接</span>
-              </header>
-              <div v-if="unreachableTargets.length" class="bulk-upload-warning">
-                <strong>不可连接主机</strong>
-                <span v-for="target in unreachableTargets" :key="target.id">{{ target.name }} / {{ target.privateIp }} · {{ target.error }}</span>
-              </div>
-              <div v-if="duplicateFiles.length" class="bulk-upload-warning">
-                <strong>重复文件</strong>
-                <span v-for="item in duplicateFiles" :key="item.targetId">{{ item.hostName }} / {{ item.hostIp }} · {{ item.filenames.join(', ') }}</span>
-              </div>
-              <el-checkbox v-if="uploadHasWarnings" v-model="overwriteConfirmed" class="bulk-upload-overwrite">
-                确认继续上传，并覆盖重复文件
-              </el-checkbox>
-            </section>
-          </section>
-
-          <section class="bulk-target-summary">
-            <header>
-              <div>
-                <h3>目标机器<em class="required-marker">*</em></h3>
-                <span>已选 {{ selectedTargets.length }} / {{ targets.length }}</span>
-              </div>
-              <el-button :loading="isTargetsLoading" :disabled="isUploading" @click="openTargetPicker"><AppIcon name="server" :size="15" />选择机器</el-button>
-            </header>
-            <div v-if="!selectedTargets.length" class="bulk-target-empty">
-              <AppIcon name="server" :size="28" />
-              <strong>尚未选择机器</strong>
-              <span>{{ isTargetsLoading ? '目标加载中...' : '点击选择机器添加上传目标' }}</span>
-            </div>
-            <div v-else class="bulk-selected-target-list">
-              <div v-for="target in selectedTargets" :key="target.id" class="bulk-selected-target-row">
-                <div class="bulk-selected-target-main">
-                  <strong class="bulk-selected-target-name">{{ target.name }}</strong>
-                  <span class="bulk-selected-target-meta">
-                    <span class="bulk-selected-target-ip">{{ target.privateIp || '-' }}</span>
-                    <span class="bulk-selected-target-user">{{ target.loginUser || '-' }}</span>
-                    <span class="bulk-selected-target-group">{{ target.groupName || '-' }}</span>
-                  </span>
-                </div>
-                <el-button class="bulk-selected-target-remove" circle aria-label="移除目标机器" :disabled="isUploading || isCheckingUpload" @click="removeSelectedTarget(target.id)">
-                  <AppIcon name="x" :size="14" />
-                </el-button>
-              </div>
-              <el-button class="bulk-clear-targets" :disabled="isUploading || isCheckingUpload" @click="clearSelectedTargets">清空选择</el-button>
-            </div>
-          </section>
-        </div>
-        <footer class="bulk-workbench-footer">
-          <el-button :disabled="isCheckingUpload || isUploading" @click="switchBulkView('history')">返回记录</el-button>
-          <el-button :disabled="!canCheckUpload" :loading="isCheckingUpload" @click="checkBulkUpload">{{ isCheckingUpload ? '检查中...' : '检查文件' }}</el-button>
-          <el-button type="primary" :disabled="!canCreateUpload || (uploadHasWarnings && !overwriteConfirmed)" :loading="isUploading" @click="submitUploadFlow">
-            {{ isUploading ? '上传中...' : '开始上传' }}
-          </el-button>
+          <el-button :disabled="workbenchBusy" @click="switchBulkView('history')">返回记录</el-button>
+          <el-button v-if="activeBulkView === 'execute'" type="primary" :disabled="!canCreateTask" :loading="isCreating" @click="createTaskWithConfirmation">{{ isCreating ? '创建中...' : executeActionLabel }}</el-button>
+          <template v-else-if="activeBulkView === 'upload'">
+            <el-button :disabled="!canCheckUpload" :loading="isCheckingUpload" @click="checkBulkUpload">{{ isCheckingUpload ? '检查中...' : '检查文件' }}</el-button>
+            <el-button type="primary" :disabled="!canCreateUpload || (uploadHasWarnings && !overwriteConfirmed)" :loading="isUploading" @click="submitUploadFlow">
+              {{ isUploading ? '上传中...' : '开始上传' }}
+            </el-button>
+          </template>
         </footer>
       </section>
 

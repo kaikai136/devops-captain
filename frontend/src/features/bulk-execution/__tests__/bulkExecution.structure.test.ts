@@ -77,7 +77,7 @@ describe('bulk execution frontend contract', () => {
     expect(toolbar).toContain('upload-file-selected');
   });
 
-  it('defines the redesigned page surface with history, execute, and upload views', () => {
+  it('provides history and a shared workspace for both task types', () => {
     const panel = readSource('features/bulk-execution/components/BulkExecutionPanel.vue');
     const types = readSource('features/bulk-execution/types.ts');
 
@@ -94,7 +94,7 @@ describe('bulk execution frontend contract', () => {
     expect(panel).toContain('v-model="isTaskDetailOpen"');
     expect(panel).not.toContain('<el-drawer v-model="isTaskDetailOpen"');
     expect(panel).toContain('bulk-execute-view');
-    expect(panel).toContain('bulk-upload-view');
+    expect(panel).toContain('bulk-mode-tabs');
     expect(panel).toContain('taskHistory');
     expect(panel).toContain('selectedTargetIds');
     expect(panel).toContain('commandInput');
@@ -132,8 +132,7 @@ describe('bulk execution frontend contract', () => {
   it('uses a confirm-only target picker modal instead of rendering the full host list inline', () => {
     const panel = readSource('features/bulk-execution/components/BulkExecutionPanel.vue');
 
-    const executeView = panel.match(/<section v-show="activeBulkView === 'execute'"[\s\S]*?<footer class="bulk-workbench-footer">/)?.[0] ?? '';
-    const uploadView = panel.match(/<section v-show="activeBulkView === 'upload'"[\s\S]*?<footer class="bulk-workbench-footer">/)?.[0] ?? '';
+    const workbench = panel.split('<div class="bulk-create-workbench">')[1].split('<footer')[0];
     const pickerModal = panel.match(/<el-dialog v-model="isTargetPickerOpen"[\s\S]*?<\/el-dialog>/)?.[0] ?? '';
 
     expect(panel).toContain('const isTargetPickerOpen = ref(false)');
@@ -146,10 +145,9 @@ describe('bulk execution frontend contract', () => {
     expect(panel).toContain('closeTargetPicker');
     expect(panel).toContain('selectedTargetIds.value = new Set(draftTargetIds.value)');
     expect(panel).toContain('draftTargetIds.value = new Set(selectedTargetIds.value)');
-    expect(executeView).toContain('bulk-target-summary');
-    expect(uploadView).toContain('bulk-target-summary');
-    expect(executeView).not.toContain('v-for="target in filteredTargets"');
-    expect(uploadView).not.toContain('v-for="target in filteredTargets"');
+    expect(workbench.match(/class="bulk-target-summary"/g)).toHaveLength(1);
+    expect(workbench.match(/v-model="taskName"/g)).toHaveLength(1);
+    expect(workbench).not.toContain('v-for="target in filteredTargets"');
     expect(pickerModal).toContain('bulk-target-picker-modal');
     expect(pickerModal).toContain('bulk-target-group-tree');
     expect(pickerModal).toContain('targetPickerKeyword');
@@ -209,28 +207,24 @@ describe('bulk execution frontend contract', () => {
     expect(styles).toContain('.bulk-selected-target-remove');
   });
 
-  it('keeps view navigation in the top actions with record before execute and upload', () => {
+  it('opens a single bulk action and offers both modes above the shared task name', () => {
     const panel = readSource('features/bulk-execution/components/BulkExecutionPanel.vue');
-    const actions = panel.match(/<el-button-group class="bulk-execution-actions">[\s\S]*?<\/el-button-group>/)?.[0] ?? '';
-
-    expect(actions).toContain("activeBulkView === 'history'");
-    expect(actions).toContain("activeBulkView === 'execute'");
-    expect(actions).toContain("activeBulkView === 'upload'");
+    const actions = panel.split('<header class="bulk-record-toolbar">')[1].split('</header>')[0];
     expect(actions).toContain('执行记录');
-    expect(actions).toContain('新建执行');
-    expect(actions).toContain('批量上传');
-    expect(actions.indexOf('执行记录')).toBeLessThan(actions.indexOf('新建执行'));
-    expect(actions.indexOf('新建执行')).toBeLessThan(actions.indexOf('批量上传'));
-    expect(actions.indexOf('批量上传')).toBeLessThan(actions.indexOf('@click="refreshAll"'));
+    expect(actions).toContain('批量执行');
+    expect(actions).not.toContain('新建执行');
+    expect(actions).not.toContain('批量上传');
+    expect(actions).toContain("switchBulkView('execute')");
+    const modes = panel.split('class="bulk-mode-tabs"')[1].split('class="bulk-task-name-field"')[0];
+    expect(modes).toContain('普通 Shell');
+    expect(modes).toContain('批量上传');
+    expect(modes).toContain("switchBulkView('upload')");
   });
 
   it('keeps history filters aligned in the record toolbar before refresh without the duplicate execute action', () => {
     const panel = readSource('features/bulk-execution/components/BulkExecutionPanel.vue');
-    const styles = readSource('styles/tools/bulk-execution.css');
     const toolbar = panel.match(/<header class="bulk-record-toolbar">[\s\S]*?<\/header>/)?.[0] ?? '';
     const actions = panel.match(/<div class="bulk-record-actions">[\s\S]*?<\/div>/)?.[0] ?? '';
-    const toolbarStyles = styles.match(/\.bulk-record-toolbar \{[\s\S]*?\}/)?.[0] ?? '';
-    const actionsStyles = styles.match(/\.bulk-record-actions \{[\s\S]*?\}/)?.[0] ?? '';
 
     expect(panel).not.toContain('<section class="bulk-execution-filters">');
     expect(actions).toContain('bulk-keyword-filter');
@@ -249,27 +243,10 @@ describe('bulk execution frontend contract', () => {
     expect(actions.indexOf('bulk-status-filter')).toBeLessThan(actions.indexOf('@click="refreshAll"'));
     expect(toolbar).not.toContain('bulk-status-tabs');
     expect(toolbar).not.toContain('openCreateDialog');
-    expect(toolbar).not.toContain('>批量执行</button>');
-    expect(toolbarStyles).toContain('grid-template-columns: minmax(0, 1fr) auto');
-    expect(actionsStyles).toContain('display: flex');
-    expect(actionsStyles).toContain('align-items: center');
-    expect(actionsStyles).toContain('flex-wrap: nowrap');
-    expect(styles).toContain('.bulk-keyword-filter,');
-    expect(styles).toContain('--bulk-control-h: 36px');
-    expect(styles).toContain('box-sizing: border-box');
-    expect(panel).toContain("{ value: '', label: '全部状态' }");
-
-    const filterStyles = styles.match(/\.bulk-keyword-filter,\s*\.bulk-host-filter,\s*\.bulk-status-filter \{[\s\S]*?\}/)?.[0] ?? '';
-    const controlStyles = styles.match(/\.bulk-keyword-filter input,\s*\.bulk-host-filter select,\s*\.bulk-status-filter select \{[\s\S]*?\}/)?.[0] ?? '';
-    const buttonStyles = styles.match(/\.bulk-record-actions button \{[\s\S]*?\}/)?.[0] ?? '';
-
-    for (const block of [filterStyles, controlStyles, buttonStyles]) {
-      expect(block).toContain('height: var(--bulk-control-h)');
-      expect(block).toContain('min-height: var(--bulk-control-h)');
-      expect(block).toContain('margin: 0');
-    }
-    expect(filterStyles).toContain('align-self: center');
-    expect(buttonStyles).toContain('align-self: center');
+    expect(toolbar.match(/@click="refreshAll"/g)).toHaveLength(1);
+    expect(toolbar).toContain('placeholder="全部主机"');
+    expect(toolbar).toContain('placeholder="全部状态"');
+    expect(toolbar).toContain('@clear="applyHistoryFilters"');
   });
 
   it('selects execution records with host-list style checkboxes and shows a bottom bulk delete bar', () => {
@@ -326,7 +303,8 @@ describe('bulk execution frontend contract', () => {
     expect(hostColumnIndex).toBeGreaterThan(numberColumnIndex);
     expect(recordTable).toContain('class="bulk-record-table app-data-table-wrap"');
     expect(recordTable).toContain('class="bulk-record-grid app-data-table"');
-    expect(styles).toMatch(/\.bulk-record-grid\s*\{\s*min-width:\s*1388px;/);
+    expect(recordTable).toContain('label="任务名称"');
+    expect(recordTable).toContain('label="执行结果"');
     expect(styles).not.toMatch(/^\.bulk-record-grid thead th\s*\{/m);
     expect(styles).not.toMatch(/^\.bulk-record-grid th,\s*$/m);
   });
@@ -531,7 +509,7 @@ describe('bulk execution frontend contract', () => {
     const selectTaskStart = panel.indexOf('async function selectTask(');
     const listLoader = loadTasksStart >= 0 && selectTaskStart > loadTasksStart ? panel.slice(loadTasksStart, selectTaskStart) : '';
     const polling = panel.match(/function startPolling\(\)[\s\S]*?function stopPolling/)?.[0] ?? '';
-    const statusColumn = panel.match(/<el-table-column label="[^"]*" min-width="120" align="center">[\s\S]*?<\/el-table-column>/)?.[0] ?? '';
+    const statusColumn = panel.split('label="执行结果"')[1].split('</el-table-column>')[0];
 
     expect(listLoader).not.toContain('await selectTask(');
     expect(panel).toContain('const pollInFlight = ref(false)');
@@ -540,6 +518,6 @@ describe('bulk execution frontend contract', () => {
     expect(polling).toContain('5000');
     expect(panel).toContain('function taskResultSummary(task: BulkExecutionTask)');
     expect(statusColumn).toContain('{{ taskResultSummary(row) }}');
-    expect(statusColumn).not.toContain('{{ statusLabel(row.status) }}');
+    expect(statusColumn).toContain('{{ statusLabel(row.status) }}');
   });
 });
