@@ -12,6 +12,11 @@
   color: var(--ui-foreground);
 }
 
+/* 页面是 overflow:auto 的纵向 flex 容器，子区块不能被压缩，否则统计条、分类胶囊会被裁切 */
+.application-market-page > * {
+  flex-shrink: 0;
+}
+
 .market-page-title,
 .market-hero,
 .market-toolbar,
@@ -107,6 +112,16 @@
   padding: 0 10px;
 }
 
+.targetSelector {
+  flex: 0 0 auto;
+  width: 280px;
+  max-width: 100%;
+}
+
+.targetSelector .el-select {
+  width: 100%;
+}
+
 .market-hero {
   position: relative;
   display: grid;
@@ -115,6 +130,7 @@
   align-items: center;
   isolation: isolate;
   gap: var(--workspace-page-gap);
+  min-height: 76px;
   padding: 12px var(--workspace-panel-padding);
   border-color: rgba(91, 110, 225, 0.28);
   border-radius: 8px;
@@ -348,7 +364,7 @@
   display: flex;
   gap: 8px;
   overflow-x: auto;
-  padding-bottom: 3px;
+  padding: 2px 2px 4px;
 }
 
 .market-categories button {
@@ -553,8 +569,24 @@
 
 .market-result {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
-  gap: 12px;
+  gap: 6px 12px;
+  /* 右侧留出悬浮按钮的位置，避免来源说明被遮挡 */
+  padding: 0 56px 4px 2px;
+}
+
+.application-market-page > .market-empty {
+  --el-empty-image-width: 120px;
+  padding: 36px 16px;
+  border: 1px dashed rgba(23, 37, 84, 0.14);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--ui-card) 72%, transparent);
+}
+
+.workspace-dark .application-market-page > .market-empty {
+  border-color: rgba(226, 232, 240, 0.16);
+  background: rgba(17, 24, 39, 0.6);
 }
 
 .market-detail-backdrop,

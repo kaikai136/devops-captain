@@ -86,6 +86,7 @@ let pollTimer: number | null = null;
 let hadRunningTask = false;
 let pollInFlight = false;
 let disposed = false;
+let initialFilterResolved = false;
 
 const canView = computed(() => canUsePageAction('applicationMarket', 'view'));
 const canRefresh = computed(() => canUsePageAction('applicationMarket', 'refresh'));
@@ -202,6 +203,11 @@ async function loadCatalog() {
     const payload = await listApplicationMarketCatalog({ target: selectedTargetId.value });
     apps.value = payload.apps;
     categories.value = payload.categories;
+    // 首次加载时若目标主机尚未安装任何应用，直接展示全部应用，避免默认落在空列表
+    if (!initialFilterResolved) {
+      initialFilterResolved = true;
+      if (!apps.value.some((app) => app.installed)) installStatusFilter.value = 'all';
+    }
     if (selectedApp.value) selectedApp.value = apps.value.find((app) => app.appId === selectedApp.value?.appId) ?? selectedApp.value;
   } catch (error) {
     showToast('应用目录加载失败', errorMessage(error), 'error');
@@ -512,7 +518,7 @@ function formatDate(value: string | null) {
       </article>
     </section>
 
-    <el-empty v-else class="market-empty" description="没有符合条件的应用。尝试清除搜索词或切换分类与状态筛选。" />
+    <el-empty v-else-if="!(installStatusFilter === 'installed' && !installedApps)" class="market-empty" description="没有符合条件的应用。尝试清除搜索词或切换分类与状态筛选。" />
 
     <section v-if="installStatusFilter === 'installed'" class="install-more-card">
       <span><AppIcon name="globe" :size="22" /></span>
