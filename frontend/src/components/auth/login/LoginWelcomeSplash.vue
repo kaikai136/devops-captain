@@ -29,7 +29,7 @@ defineProps<{ exiting: boolean }>();
     linear-gradient(120deg, #a5b4fc 0%, #93c5fd 33%, #a5f3fc 66%, #fbcfe8 100%);
   user-select: none;
   pointer-events: auto;
-  transition: opacity 0.4s ease-out;
+  transition: opacity 0.15s ease-out;
   font-family: Inter, ui-sans-serif, -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif;
 }
 
@@ -44,7 +44,7 @@ defineProps<{ exiting: boolean }>();
   letter-spacing: 0.08em;
   color: #fff;
   text-shadow: 0 4px 24px rgba(37, 42, 99, 0.5);
-  animation: login-welcome-fade-in 0.5s ease-out 0.12s forwards;
+  animation: login-welcome-fade-in 0.15s ease-out forwards;
   opacity: 0;
 }
 

@@ -1,7 +1,7 @@
 import { onBeforeUnmount, onMounted, ref } from 'vue';
 
-export const LOGIN_WELCOME_DISPLAY_MS = 2200;
-export const LOGIN_WELCOME_FADE_MS = 400;
+export const LOGIN_WELCOME_DISPLAY_MS = 300;
+export const LOGIN_WELCOME_FADE_MS = 150;
 
 type TimerHandle = ReturnType<typeof setTimeout>;
 

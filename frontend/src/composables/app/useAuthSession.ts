@@ -13,10 +13,12 @@ export function useAuthSession({ loadWorkspaceData, clearSessionUi }: { loadWork
   const isAuthReady = ref(false);
   const isAuthenticated = computed(() => Boolean(currentUser.value));
   const shouldRestorePageAfterLogin = ref(false);
+  let workspaceGeneration = 0;
 
   function expireSession() {
     if (!currentUser.value) return;
     shouldRestorePageAfterLogin.value = true;
+    workspaceGeneration += 1;
     currentUser.value = null;
     isLocked.value = false;
     hasWorkspaceDataLoaded.value = false;
@@ -36,7 +38,7 @@ export function useAuthSession({ loadWorkspaceData, clearSessionUi }: { loadWork
       currentUser.value = data.user;
       isLocked.value = Boolean(data.locked);
       if (!isLocked.value) {
-        await loadUnlockedWorkspace();
+        void loadUnlockedWorkspace();
       } else {
         hasWorkspaceDataLoaded.value = false;
       }
@@ -100,11 +102,20 @@ export function useAuthSession({ loadWorkspaceData, clearSessionUi }: { loadWork
   }
 
   async function loadUnlockedWorkspace() {
-    await loadWorkspaceData();
-    hasWorkspaceDataLoaded.value = true;
+    const generation = ++workspaceGeneration;
+    hasWorkspaceDataLoaded.value = false;
+    try {
+      await loadWorkspaceData();
+      if (generation === workspaceGeneration && currentUser.value) {
+        hasWorkspaceDataLoaded.value = true;
+      }
+    } catch {
+      // A workspace request failure must not discard a valid login session.
+    }
   }
 
   async function logout() {
+    workspaceGeneration += 1;
     try {
       await authApi.logout();
     } finally {

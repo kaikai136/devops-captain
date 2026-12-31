@@ -44,12 +44,12 @@ describe('login welcome splash timing', () => {
     vi.useRealTimers();
   });
 
-  it('shows for 2.2 seconds and keeps the form blocked throughout the 0.4 second fade', () => {
+  it('shows for 0.3 seconds and keeps the form blocked throughout the 0.15 second fade', () => {
     const { splash } = mountLogin();
     expect(splash.isVisible.value).toBe(true);
     expect(splash.isExiting.value).toBe(false);
 
-    vi.advanceTimersByTime(2199);
+    vi.advanceTimersByTime(299);
     expect(splash.isVisible.value).toBe(true);
     expect(splash.isExiting.value).toBe(false);
 
@@ -57,14 +57,14 @@ describe('login welcome splash timing', () => {
     expect(splash.isVisible.value).toBe(true);
     expect(splash.isExiting.value).toBe(true);
 
-    vi.advanceTimersByTime(399);
+    vi.advanceTimersByTime(149);
     expect(splash.isVisible.value).toBe(true);
     vi.advanceTimersByTime(1);
     expect(splash.isVisible.value).toBe(false);
     expect(vi.getTimerCount()).toBe(0);
   });
 
-  it.each([1000, 2300])('cleans up timers when unmounted at %i ms', (elapsed) => {
+  it.each([100, 350])('cleans up timers when unmounted at %i ms', (elapsed) => {
     const { splash, unmount } = mountLogin();
     vi.advanceTimersByTime(elapsed);
     const wasExiting = splash.isExiting.value;
@@ -76,7 +76,7 @@ describe('login welcome splash timing', () => {
     expect(splash.isExiting.value).toBe(wasExiting);
   });
 
-  it.each([1000, 2600])('replays on a new login mount after leaving at %i ms', (elapsed) => {
+  it.each([100, 450])('replays on a new login mount after leaving at %i ms', (elapsed) => {
     const first = mountLogin();
     vi.advanceTimersByTime(elapsed);
     first.unmount();
@@ -84,15 +84,15 @@ describe('login welcome splash timing', () => {
     const second = mountLogin();
     expect(second.splash.isVisible.value).toBe(true);
     expect(second.splash.isExiting.value).toBe(false);
-    vi.advanceTimersByTime(2199);
+    vi.advanceTimersByTime(299);
     expect(second.splash.isExiting.value).toBe(false);
-    vi.advanceTimersByTime(401);
+    vi.advanceTimersByTime(151);
     expect(second.splash.isVisible.value).toBe(false);
   });
 
   it('does not replay for login retries or two-factor changes within the same mount', async () => {
     const { splash, loginStep } = mountLogin();
-    vi.advanceTimersByTime(2600);
+    vi.advanceTimersByTime(450);
 
     for (const step of ['login-error', 'slider-retry', 'two-factor', 'two-factor-setup', 'password']) {
       loginStep.value = step;

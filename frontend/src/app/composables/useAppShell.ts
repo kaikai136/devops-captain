@@ -137,10 +137,11 @@ export function useAppShell({
   let templateTimer: number | undefined;
 
   onMounted(async () => {
+    const sessionReady = loadCurrentUser();
     await loadPublicSiteSettings();
     cleanupClickWords = setupClickWords();
     cleanupPointerTrail = setupPointerTrail();
-    await loadCurrentUser();
+    await sessionReady;
     templateTimer = window.setInterval(() => {
       templateNow.value = new Date();
     }, 1000);
