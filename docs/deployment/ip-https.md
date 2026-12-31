@@ -60,9 +60,16 @@ ACME_EMAIL=
 从仓库根目录构建。Compose 使用下列两个镜像标签，`backend` 和 `transfer-worker` 共用后端镜像。前端镜像已经打包网页和 Django 静态文件。
 
 ```bash
-docker buildx build   --platform linux/amd64   --provenance=false   --sbom=false   --output type=image,push=true,oci-mediatypes=false   -f deploy/backend.Dockerfile   -t registry.cn-beijing.aliyuncs.com/kaikai136/devops-tools-backend:latest   .
+version=v6.0.2
 
-docker buildx build   --platform linux/amd64   --provenance=false   --sbom=false   --output type=image,push=true,oci-mediatypes=false   -f deploy/frontend.Dockerfile   -t registry.cn-beijing.aliyuncs.com/kaikai136/devops-tools-frontend:latest  .
+docker buildx build   --platform linux/amd64   --provenance=false   --sbom=false   --output type=image,push=true,oci-mediatypes=false   -f deploy/backend.Dockerfile   -t registry.cn-beijing.aliyuncs.com/kaikai136/devops-tools-backend:${version}   .
+
+docker buildx build   --platform linux/amd64   --provenance=false   --sbom=false   --output type=image,push=true,oci-mediatypes=false   -f deploy/frontend.Dockerfile   -t registry.cn-beijing.aliyuncs.com/kaikai136/devops-tools-frontend:${version}  .
+
+
+docker push registry.cn-beijing.aliyuncs.com/kaikai136/devops-tools-backend:${version}
+
+docker push registry.cn-beijing.aliyuncs.com/kaikai136/devops-tools-frontend:${version}
 
 docker image ls devops-tools-backend
 docker image ls devops-tools-frontend
