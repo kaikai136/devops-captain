@@ -178,6 +178,20 @@
 }
 .terminal-settings-field-grid .el-form-item + .el-form-item { border-top: 1px solid var(--settings-line); }
 .system-settings-page .terminal-settings-field-grid .el-form-item .el-form-item__label { color: var(--settings-text); margin: 0; }
+.terminal-command-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.terminal-command-heading h4 { margin: 0; }
+.terminal-command-status { flex-shrink: 0; padding: 3px 10px; border-radius: 12px; font-size: 12px; color: var(--settings-secondary); background: var(--settings-row); }
+.terminal-command-status.is-enabled { color: var(--el-color-primary); background: var(--el-color-primary-light-9); }
+.terminal-command-fields .terminal-command-label { display: flex; flex-direction: column; gap: 5px; line-height: 1.5; }
+.terminal-command-label small { font-size: 12px; font-weight: 400; color: var(--settings-secondary); }
+.system-settings-page .terminal-command-fields .el-form-item__label { height: auto; justify-content: flex-start; text-align: left; white-space: normal; }
+.terminal-command-note { padding: 14px 16px; border-top: 1px solid var(--settings-line); background: var(--settings-row); border-radius: 0 0 8px 8px; color: var(--settings-secondary); font-size: 12px; line-height: 1.7; }
+.terminal-command-note strong { color: var(--settings-text); font-size: 12px; font-weight: 500; }
+.terminal-command-note p { margin: 4px 0 0; }
+@container settings-content (max-width: 500px) {
+  .terminal-command-fields .el-form-item { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .terminal-command-fields .el-input-number { width: 100%; }
+}
 @container settings-content (max-width: 500px) {
   .terminal-options > .terminal-setting-row { flex-direction: column; align-items: stretch; }
   .terminal-options .el-radio-group { width: 100%; }

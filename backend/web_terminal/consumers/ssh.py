@@ -4,6 +4,7 @@ import json
 import logging
 import threading
 import time
+from contextlib import nullcontext
 from urllib.parse import parse_qs
 
 from channels.generic.websocket import WebsocketConsumer
@@ -85,6 +86,9 @@ class TerminalConsumer(WebsocketConsumer):
         self.recording_last_event_at = None
         self.recording_lock = threading.Lock()
         self.alternate_screen_active = False
+        self.keepalive_prompt_ready = False
+        self.keepalive_next_due = time.monotonic() + int(self._terminal_setting("keepaliveCommandSeconds"))
+        self.keepalive_lock = threading.Lock()
         self.accept()
 
         if not self._is_authenticated():
@@ -122,6 +126,7 @@ class TerminalConsumer(WebsocketConsumer):
         self._send_initial_output()
         self._install_cwd_hook()
         if container_command:
+            self.keepalive_prompt_ready = False
             self._record_input(container_command)
             self.connection.send_data(container_command)
         ready_payload = {
@@ -159,10 +164,12 @@ class TerminalConsumer(WebsocketConsumer):
             if message_type == "ping":
                 self.send(text_data=json.dumps({"type": "pong"}, ensure_ascii=False))
             elif message_type == "input":
-                self.last_activity_monotonic = time.monotonic()
-                data = str(message.get("data", ""))
-                self._record_input(data)
-                self.connection.send_data(data)
+                with getattr(self, "keepalive_lock", nullcontext()):
+                    self.keepalive_prompt_ready = False
+                    self.last_activity_monotonic = time.monotonic()
+                    data = str(message.get("data", ""))
+                    self._record_input(data)
+                    self.connection.send_data(data)
             elif message_type == "resize":
                 self.last_activity_monotonic = time.monotonic()
                 cols = int(message.get("cols", DEFAULT_TERMINAL_COLS))
@@ -227,6 +234,7 @@ class TerminalConsumer(WebsocketConsumer):
                         return
                     if self._close_if_idle(now=now):
                         return
+                    self._schedule_keepalive_command(now)
 
                 output = self.connection.read_raw()
                 if output:
@@ -234,6 +242,9 @@ class TerminalConsumer(WebsocketConsumer):
                     if time.monotonic() < self.suppress_internal_echo_until:
                         output = strip_cwd_hook_install_echo(output)
                     cleaned_output, cwd_paths, self.pending_output = strip_cwd_markers_with_pending(self.pending_output + output)
+                    if cwd_paths:
+                        with self.keepalive_lock:
+                            self.keepalive_prompt_ready = True
                     cwd_paths, self.current_cwd = filter_changed_cwd_paths(cwd_paths, self.current_cwd)
                     if cleaned_output:
                         self.transcript_chunks.append(cleaned_output)
@@ -283,6 +294,31 @@ class TerminalConsumer(WebsocketConsumer):
             return False
         self._send_to_consumer({"type": "terminal.closed", "reason": "终端闲置超时，连接已关闭"})
         return True
+
+    def _schedule_keepalive_command(self, now: float):
+        seconds = int(self._terminal_setting("keepaliveCommandSeconds"))
+        if seconds <= 0 or now < getattr(self, "keepalive_next_due", now + seconds):
+            return
+        self.keepalive_next_due = now + seconds
+        self._send_to_consumer({"type": "terminal.keepalive"})
+
+    def terminal_keepalive(self, event):
+        if int(self._terminal_setting("keepaliveCommandSeconds")) <= 0:
+            return
+        if not self.connection or self.stop_reader.is_set() or not self._is_authenticated():
+            return
+        if self._close_if_idle():
+            self.close()
+            return
+        with self.keepalive_lock:
+            if not self.keepalive_prompt_ready or self.alternate_screen_active or self.command_buffer:
+                return
+            if self.connection.channel.closed or self.connection.channel.exit_status_ready():
+                return
+            self.keepalive_prompt_ready = False
+            command = str(self._terminal_setting("keepaliveCommand")) + chr(13)
+            self._record_input(command)
+            self.connection.send_data(command)
 
     def _send_websocket_heartbeat_if_due(self, *, now: float, next_due: float) -> float:
         heartbeat_seconds = int(self._terminal_setting("webSocketHeartbeatSeconds"))
@@ -399,7 +435,10 @@ class TerminalConsumer(WebsocketConsumer):
             return
         try:
             self.suppress_internal_echo_until = time.monotonic() + (float(self._terminal_setting("cwdHookSuppressEchoMs")) / 1000)
-            self.connection.send_data(CWD_HOOK_ECHO_OFF + CWD_HOOK_INSTALL_SCRIPT + CWD_HOOK_ECHO_ON)
+            hook = CWD_HOOK_INSTALL_SCRIPT
+            if int(self._terminal_setting("keepaliveCommandSeconds")) > 0:
+                hook = hook.replace('if [ "$PWD" != "$__captain_last_cwd" ]; then', 'if true; then')
+            self.connection.send_data(CWD_HOOK_ECHO_OFF + hook + CWD_HOOK_ECHO_ON)
             self._drain_cwd_hook_output()
         except Exception:
             pass
@@ -408,10 +447,14 @@ class TerminalConsumer(WebsocketConsumer):
         if self.connection is None:
             return
         try:
-            self.connection.read_available_raw(
+            output = self.connection.read_available_raw(
                 timeout=float(self._terminal_setting("cwdHookDrainTimeoutMs")) / 1000,
                 idle_timeout=float(self._terminal_setting("cwdHookDrainIdleTimeoutMs")) / 1000,
             )
+            if isinstance(output, str):
+                _, paths, _ = strip_cwd_markers_with_pending(output)
+                if paths:
+                    self.keepalive_prompt_ready = True
         except Exception:
             pass
 

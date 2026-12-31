@@ -951,6 +951,29 @@ watch(canViewSettings, allowed => {
               </div>
             </section>
 
+            <section v-if="terminalTab === '连接与保活'" class="terminal-command-section">
+              <div class="terminal-command-heading">
+                <h4>定时发送</h4>
+                <span class="terminal-command-status" :class="{ 'is-enabled': terminalSettingsDraft.keepaliveCommandSeconds > 0 }">
+                  {{ terminalSettingsDraft.keepaliveCommandSeconds > 0 ? '每 ' + terminalSettingsDraft.keepaliveCommandSeconds + ' 秒发送' : '已关闭' }}
+                </span>
+              </div>
+              <div class="settings-field-grid terminal-settings-field-grid terminal-command-fields">
+                <el-form-item>
+                  <template #label>
+                    <span class="terminal-command-label">发送间隔 <small>单位：秒 · 建议 60 秒，设为 0 关闭</small></span>
+                  </template>
+                  <el-input-number v-model="terminalSettingsDraft.keepaliveCommandSeconds" :disabled="!canSave" :min="0" :max="3600" />
+                </el-form-item>
+                <el-form-item>
+                  <template #label>
+                    <span class="terminal-command-label">发送内容 <small>留空仅发送回车；填写后发送命令并回车</small></span>
+                  </template>
+                  <el-input v-model="terminalSettingsDraft.keepaliveCommand" :disabled="!canSave" :maxlength="256" placeholder="留空，仅发送回车" clearable />
+                </el-form-item>
+              </div>
+            </section>
+
             <section v-if="terminalTab === '自动化'">
               <h4>读取与命令</h4>
               <div class="settings-field-grid terminal-settings-field-grid">
@@ -1010,7 +1033,7 @@ watch(canViewSettings, allowed => {
           </div>
         </section>
           </el-form>
-          <section class="settings-preview-panel">
+          <section v-if="activeTab !== 'terminal'" class="settings-preview-panel">
             <el-button class="settings-preview-toggle" :aria-expanded="previewExpanded" aria-controls="system-settings-preview" @click="previewExpanded = !previewExpanded">
               <AppIcon name="image" :size="16" />
               {{ previewExpanded ? '收起预览' : '展开预览' }}

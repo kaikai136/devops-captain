@@ -196,7 +196,10 @@ def get_terminal_settings() -> dict:
     if value is None:
         return DEFAULT_TERMINAL_SETTINGS.copy()
     normalized = DEFAULT_TERMINAL_SETTINGS.copy()
-    for field, fallback in DEFAULT_TERMINAL_SETTINGS.items():
+    command = value.get("keepaliveCommand", "")
+    normalized["keepaliveCommand"] = command.strip() if isinstance(command, str) and len(command) <= 256 and not any(ord(c) < 32 or ord(c) == 127 for c in command) else ""
+    for field in TERMINAL_SETTINGS_FIELD_LIMITS:
+        fallback = DEFAULT_TERMINAL_SETTINGS[field]
         minimum, maximum = TERMINAL_SETTINGS_FIELD_LIMITS[field]
         raw_value = value.get(field, fallback)
         if isinstance(raw_value, bool):

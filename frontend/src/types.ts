@@ -284,6 +284,8 @@ export interface TerminalSettingsConfig {
   sshConnectAttempts: number;
   sshRetryDelayMs: number;
   sshKeepaliveSeconds: number;
+  keepaliveCommand: string;
+  keepaliveCommandSeconds: number;
   webSocketHeartbeatSeconds: number;
   idleDisconnectMinutes: number;
   initialReadTimeoutSeconds: number;

@@ -305,6 +305,7 @@ def validate_terminal_settings_value(value):
         "sshConnectAttempts": "SSH 连接重试次数",
         "sshRetryDelayMs": "SSH 重试基础间隔毫秒",
         "sshKeepaliveSeconds": "SSH Keepalive 间隔秒数",
+        "keepaliveCommandSeconds": "定时命令间隔秒数",
         "webSocketHeartbeatSeconds": "WebSocket 心跳间隔秒数",
         "idleDisconnectMinutes": "闲置断开分钟数",
         "initialReadTimeoutSeconds": "初始读取超时秒数",
@@ -321,7 +322,12 @@ def validate_terminal_settings_value(value):
         "scrollbackLines": "滚屏行数",
         "bulkExecutionMaxTargets": "批量执行最大主机数",
     }
-    for field, fallback in DEFAULT_TERMINAL_SETTINGS.items():
+    command = raw.get("keepaliveCommand", "")
+    if not isinstance(command, str) or len(command) > 256 or any(ord(c) < 32 or ord(c) == 127 for c in command):
+        raise serializers.ValidationError("定时命令最多 256 字符且不能包含控制字符，留空仅发送回车")
+    cleaned["keepaliveCommand"] = command.strip()
+    for field in TERMINAL_SETTINGS_FIELD_LIMITS:
+        fallback = DEFAULT_TERMINAL_SETTINGS[field]
         minimum, maximum = TERMINAL_SETTINGS_FIELD_LIMITS[field]
         cleaned[field] = _clean_strict_int(
             raw.get(field),

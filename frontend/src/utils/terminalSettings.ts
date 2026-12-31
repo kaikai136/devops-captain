@@ -33,6 +33,8 @@ export function createDefaultTerminalSettings(): TerminalSettingsConfig {
     sshConnectAttempts: 3,
     sshRetryDelayMs: 800,
     sshKeepaliveSeconds: 30,
+    keepaliveCommand: '',
+    keepaliveCommandSeconds: 0,
     webSocketHeartbeatSeconds: 20,
     idleDisconnectMinutes: 0,
     initialReadTimeoutSeconds: 3,
@@ -51,7 +53,7 @@ export function createDefaultTerminalSettings(): TerminalSettingsConfig {
   };
 }
 
-type NumericSetting = Exclude<keyof TerminalSettingsConfig, 'preferences'>;
+type NumericSetting = Exclude<keyof TerminalSettingsConfig, 'preferences' | 'keepaliveCommand'>;
 const terminalSettingLimits: Record<NumericSetting, [number, number]> = {
   sshConnectTimeoutSeconds: [1, 300],
   sshBannerTimeoutSeconds: [1, 300],
@@ -59,6 +61,7 @@ const terminalSettingLimits: Record<NumericSetting, [number, number]> = {
   sshConnectAttempts: [1, 10],
   sshRetryDelayMs: [0, 10000],
   sshKeepaliveSeconds: [0, 3600],
+  keepaliveCommandSeconds: [0, 3600],
   webSocketHeartbeatSeconds: [0, 3600],
   idleDisconnectMinutes: [0, 1440],
   initialReadTimeoutSeconds: [1, 60],
@@ -91,6 +94,7 @@ export function normalizeTerminalSettings(value: unknown): TerminalSettingsConfi
     normalized[key] = cleanInt(raw[key], defaults[key], min, max);
   }
   normalized.preferences = normalizePreferences(raw.preferences, defaults.preferences);
+  normalized.keepaliveCommand = typeof raw.keepaliveCommand === 'string' ? raw.keepaliveCommand.trim().slice(0, 256) : '';
   return normalized;
 }
 
